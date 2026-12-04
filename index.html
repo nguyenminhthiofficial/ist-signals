@@ -10,7 +10,124 @@
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/png" href="./logo.png" />
   <title>Tín hiệu thị trường</title>
-  <link rel="stylesheet" href="./output.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+<style type="text/tailwindcss">
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #0B0F17;
+    color: #F1F5F9;
+  }
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-card {
+  background-color: #111827;
+  border-color: #1E293B;
+}
+
+.surface-hover:hover {
+  background-color: #172033;
+}
+
+.locked-blur {
+  filter: blur(5px);
+  user-select: none;
+  pointer-events: none;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #0B0F17; }
+::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+.liq-meter {
+  display: inline-flex;
+  gap: 2px;
+  align-items: flex-end;
+  height: 14px;
+}
+
+.liq-meter i {
+  display: block;
+  width: 3px;
+  border-radius: 1px;
+}
+
+@media (max-width: 767px) {
+  .responsive-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .responsive-table,
+  .responsive-table tbody,
+  .responsive-table tr,
+  .responsive-table td {
+    display: block;
+    width: 100%;
+  }
+  .responsive-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+  .responsive-table tbody > tr {
+    background-color: #0B0F17;
+    border: 1px solid #1E293B;
+    border-radius: 0.875rem;
+    padding: 0.75rem 1rem;
+  }
+  .responsive-table tbody > tr.empty-row {
+    text-align: center;
+  }
+  .responsive-table tbody > tr:not(.empty-row) > td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.375rem 0;
+    border-bottom: 1px solid rgba(30, 41, 59, 0.55);
+    white-space: normal;
+    text-align: right;
+  }
+  .responsive-table tbody > tr:not(.empty-row) > td:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .responsive-table tbody > tr:not(.empty-row) > td:first-child {
+    padding-top: 0;
+  }
+  .responsive-table tbody > tr:not(.empty-row) > td::before {
+    content: attr(data-label) ":";
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #94A3B8;
+    text-align: left;
+    flex-shrink: 0;
+  }
+}
+</style>
+```[cite: 7]
+
+Dán xong thì bấm **Commit changes** ở GitHub là được.
+
+*(Disclaimer: Đầu tư chứng khoán có rủi ro, thông tin mang tính tham khảo, không phải lời khuyên đầu tư mua/bán).*
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
