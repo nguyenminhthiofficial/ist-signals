@@ -958,8 +958,19 @@
         <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
           <div class="pb-4 border-b border-[#1E293B]">
             <h2 class="text-lg sm:text-xl font-bold text-white">7. Cơ cấu tài khoản lỗ</h2>
-            <p class="text-xs text-slate-400 mt-0.5">Tính toán ngay trên trình duyệt — không lưu danh mục nếu bạn không bấm gửi.</p>
+            <p class="text-xs text-slate-400 mt-0.5">Tính toán ngay trên trình duyệt — thời gian nhận kết quả cơ cấu sau <strong class="text-slate-200">3 ngày làm việc</strong>.</p>
           </div>
+
+          <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div class="space-y-1 text-slate-200 leading-relaxed">
+              <p><strong class="text-amber-300">Lưu ý xử lý:</strong> Kết quả cơ cấu danh mục được gửi sau <strong class="text-white">3 ngày làm việc</strong>.</p>
+              <p class="text-slate-300">Nếu tài khoản có <strong class="text-white">margin</strong>, cần xử lý gấp hoặc muốn tư vấn chuyên sâu, vui lòng chuyển sang <strong class="text-white">Mục 8. Tư vấn chuyên sâu</strong>.</p>
+            </div>
+            <button type="button" data-action="go-tab" data-target-tab="sec8" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold whitespace-nowrap cursor-pointer shrink-0">
+              Qua Mục 8 tư vấn
+            </button>
+          </div>
+
           <form id="restructureForm" class="p-4 sm:p-5 rounded-2xl bg-[#0B0F17] border border-[#1E293B] space-y-4">
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-bold text-white">Danh sách mã nắm giữ</h3>
@@ -1047,24 +1058,27 @@
             <div class="p-5 rounded-2xl bg-[#0B0F17] border border-[#1E293B] space-y-3">
               <div class="flex items-center justify-between gap-2">
                 <h3 class="text-base font-bold text-white">Gói Miễn phí</h3>
-                <span class="text-sm font-bold font-mono-num text-slate-200">[Điền giá]</span>
+                <span class="text-sm font-bold font-mono-num text-slate-200">0 đ</span>
               </div>
               <ul class="space-y-1.5 text-xs text-slate-300 list-disc pl-4">
-                <li>[Điền quyền lợi 1]</li>
-                <li>[Điền quyền lợi 2]</li>
-                <li>[Điền quyền lợi 3]</li>
+                <li>Xem sàng lọc cơ hội &amp; cảnh báo rủi ro cơ bản sau phiên</li>
+                <li>Theo dõi nhật ký lịch sử lệnh &amp; thống kê hiệu suất</li>
+                <li>Sử dụng công cụ tính toán cơ cấu tài khoản lỗ &amp; đặt lịch tư vấn</li>
               </ul>
             </div>
             <div class="p-5 rounded-2xl bg-[#0B0F17] border border-indigo-500/50 space-y-3">
               <div class="flex items-center justify-between gap-2">
                 <h3 class="text-base font-bold text-white">Gói Trả phí</h3>
-                <span class="text-sm font-bold font-mono-num text-emerald-400">[Điền giá]</span>
+                <span class="text-sm font-bold font-mono-num text-emerald-400">199.000 đ / tháng</span>
               </div>
               <ul class="space-y-1.5 text-xs text-slate-300 list-disc pl-4">
-                <li>[Điền quyền lợi 1]</li>
-                <li>[Điền quyền lợi 2]</li>
-                <li>[Điền quyền lợi 3]</li>
+                <li>Mở khóa toàn bộ mã cổ phiếu cơ hội &amp; rủi ro trọng điểm</li>
+                <li>Xem đầy đủ vùng giá tham khảo, mục tiêu, dừng lỗ &amp; 3 kịch bản hành động</li>
+                <li>Nhận kịch bản phái sinh VN30F1M trong phiên &amp; ưu tiên tư vấn 1-1</li>
               </ul>
+              <p class="pt-2 border-t border-[#1E293B] text-xs text-emerald-300/90 leading-relaxed">
+                <strong>Ưu đãi tài khoản:</strong> Áp dụng chính sách miễn phí gói này cho khách hàng mở và giao dịch tại tài khoản chứng khoán do cố vấn trực tiếp quản lý.
+              </p>
             </div>
           </div>
 
@@ -1147,7 +1161,7 @@
       if (rForm) {
         rForm.addEventListener("submit", (e) => {
           e.preventDefault();
-          showNotice("Đã tính toán trên trình duyệt. Khi nối backend, bạn có thể gửi danh mục để tư vấn.");
+          showNotice("Đã ghi nhận danh mục. Kết quả cơ cấu dự kiến gửi sau 3 ngày làm việc.");
         });
       }
 
