@@ -34,8 +34,6 @@
     ::-webkit-scrollbar-track { background: #0B0F17; }
     ::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: #334155; }
-    .liq-meter { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; }
-    .liq-meter i { display: block; width: 3px; border-radius: 1px; }
   </style>
 </head>
 <body class="bg-[#0B0F17] text-slate-100 antialiased min-h-screen flex flex-col">
@@ -91,13 +89,14 @@
   </header>
 
   <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+    <!-- Bộ lọc -->
     <section id="filterBar" class="surface-card rounded-2xl border p-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
         <div class="lg:col-span-4">
           <label for="searchInput" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tìm mã / sàn / ghi chú</label>
           <input id="searchInput" type="text" placeholder="VD: MBB, HOSE, HNX..." class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
-        <div class="lg:col-span-3">
+        <div id="liqFilterWrap" class="lg:col-span-3">
           <label for="liqSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Thanh khoản</label>
           <select id="liqSelect" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="ALL">Tất cả mức thanh khoản</option>
@@ -107,7 +106,7 @@
             <option value="Yếu">Yếu</option>
           </select>
         </div>
-        <div class="lg:col-span-3">
+        <div id="valFilterWrap" class="lg:col-span-3">
           <label for="valSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Định giá</label>
           <select id="valSelect" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="ALL">Tất cả mức định giá</option>
@@ -125,29 +124,74 @@
       </div>
     </section>
 
+    <!-- Khung hiển thị nội dung từng chuyên mục -->
     <div id="mainWorkspace"></div>
   </main>
 
   <footer class="bg-[#080B11] border-t border-[#1E293B] mt-12">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 text-xs text-slate-400 flex flex-col md:flex-row md:items-center justify-between gap-3">
       <p class="leading-relaxed max-w-4xl">
-        <strong class="text-slate-200">Lưu ý:</strong> Đầu tư chứng khoán có rủi ro, thông tin mang tính tham khảo, không phải lời khuyên mua/bán.
+        <strong class="text-slate-200">Lưu ý:</strong> Đầu tư chứng khoán có rủi ro, thông tin mang tính tham khảo, không phải lời khuyên đầu tư mua/bán.
       </p>
       <span class="text-slate-400 font-medium shrink-0">IST • Tín hiệu thị trường</span>
     </div>
   </footer>
+
+  <div id="toastNotice" class="hidden fixed bottom-5 right-5 z-50 rounded-xl bg-[#111827] border border-indigo-500/40 px-4 py-3 text-xs text-slate-100 shadow-2xl max-w-sm"></div>
 
   <script>
     const state = {
       isAdmin: false,
       gateEnabled: true,
       activeTab: "sec1",
+      selectedScenario: "MBB",
       filters: { search: "", liquidity: "ALL", valuation: "ALL" },
-      sampleRows: [
+      opportunities: [
         { symbol: "MBB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", note: "Dòng tiền vào tốt", locked: false },
         { symbol: "FPT", exchange: "HOSE", status: "Đang theo dõi", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", note: "Chia nhỏ lệnh", locked: false },
         { symbol: "HPG", exchange: "HOSE", status: "Nội dung Trả phí", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", note: "", locked: true },
         { symbol: "SSI", exchange: "HOSE", status: "Nội dung Trả phí", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", note: "", locked: true }
+      ],
+      risks: [
+        { symbol: "VHM", exchange: "HOSE", status: "Rủi ro mới xuất hiện", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", note: "Động lượng hạ nhiệt", locked: false },
+        { symbol: "NVL", exchange: "HOSE", status: "Đang trong nhịp điều chỉnh", liquidity: "Yếu", limit: "Tối đa 200tr", valuation: "Cao", note: "Biên độ lớn", locked: false },
+        { symbol: "DIG", exchange: "HOSE", status: "Nội dung Trả phí", liquidity: "Trung bình", limit: "Tối đa 1 tỷ", valuation: "Hợp lý", note: "", locked: true }
+      ],
+      signals: [
+        { symbol: "MBB", exchange: "HOSE", refZone: "24.200 – 24.600", target: "26.800", stopLoss: "23.300", status: "Đang mở", note: "Dòng tiền vào tốt" },
+        { symbol: "FPT", exchange: "HOSE", refZone: "132.000 – 134.500", target: "145.000", stopLoss: "127.500", status: "Đang mở", note: "Chia nhỏ lệnh" }
+      ],
+      tradeHistory: [
+        { symbol: "TCB", exchange: "HOSE", entry: "22.500 đ", exit: "24.300 đ", pnl: "+8.00%", win: true, days: "6 ngày", date: "28/11/2026", note: "Vượt kháng cự" },
+        { symbol: "ACB", exchange: "HOSE", entry: "24.800 đ", exit: "26.100 đ", pnl: "+5.24%", win: true, days: "5 ngày", date: "25/11/2026", note: "Chạm hỗ trợ" },
+        { symbol: "MWG", exchange: "HOSE", entry: "65.000 đ", exit: "63.300 đ", pnl: "-2.62%", win: false, days: "4 ngày", date: "20/11/2026", note: "Hạn chế mua đuổi" }
+      ],
+      derivativesLive: [
+        { contract: "VN30F1M", side: "LONG", entry: "1.324 – 1.327", target: "1.338", stopLoss: "1.318", status: "Đang mở", note: "Dòng tiền vào tốt" }
+      ],
+      derivativesHistory: [
+        { date: "03/12/2026", contract: "VN30F1M", side: "LONG", entry: "1.320.0", exit: "1.329.5", result: "+9.5 điểm", positive: true, note: "Vượt kháng cự" },
+        { date: "02/12/2026", contract: "VN30F1M", side: "SHORT", entry: "1.331.0", exit: "1.325.0", result: "+6.0 điểm", positive: true, note: "Động lượng hạ nhiệt" }
+      ],
+      scenarios: [
+        {
+          symbol: "MBB",
+          active: "positive",
+          positive: { cond: "Giữ vững vùng hỗ trợ và thanh khoản vượt trung bình 20 phiên", plan: "Duy trì tỷ trọng, gia tăng từng phần khi kiểm định lại vùng hỗ trợ gần." },
+          negative: { cond: "Đóng cửa dưới mốc dừng lỗ kèm áp lực bán lớn", plan: "Hạ tỷ trọng bảo toàn vốn, chờ vùng cân bằng mới." },
+          sideways: { cond: "Dao động hẹp trong biên độ tích lũy", plan: "Không mua đuổi ở vùng kháng cự, ưu tiên vị thế có sẵn." }
+        },
+        {
+          symbol: "FPT",
+          active: "sideways",
+          positive: { cond: "Bứt phá khỏi vùng tích lũy ngắn hạn với khối lượng cải thiện", plan: "Theo dõi nhịp kiểm định lại để giải ngân theo từng phần." },
+          negative: { cond: "Thủng vùng hỗ trợ gần nhất", plan: "Quản trị rủi ro theo kỷ luật, tránh bắt đáy sớm." },
+          sideways: { cond: "Tích lũy đi ngang quanh vùng cân bằng", plan: "Giữ tỷ trọng hợp lý, theo dõi sát phản ứng dòng tiền." }
+        }
+      ],
+      restructureRows: [{ symbol: "", buyPrice: "", currentPrice: "", volume: "" }],
+      bookings: [
+        { name: "Nguyễn Minh (mẫu)", nav: "1 – 5 tỷ", need: "Cơ cấu tài khoản lỗ", date: "05/12/2026", slot: "20:00 – 21:00", status: "Đã xác nhận" }
       ]
     };
 
@@ -155,6 +199,14 @@
       return String(unsafe ?? "")
         .replace(/&/g, "&amp;").replace(/</g, "&lt;")
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    function showNotice(msg) {
+      const box = document.getElementById("toastNotice");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+      clearTimeout(window.__noticeTimer);
+      window.__noticeTimer = setTimeout(() => box.classList.add("hidden"), 2800);
     }
 
     function toggleGateMode() {
@@ -176,33 +228,22 @@
       renderWorkspace();
     }
 
-    function renderWorkspace() {
+    function matchScreenerRow(r) {
       const q = state.filters.search.trim().toLowerCase();
-      const filtered = state.sampleRows.filter((r) => {
-        if (state.filters.liquidity !== "ALL" && r.liquidity !== state.filters.liquidity) return false;
-        if (state.filters.valuation !== "ALL" && r.valuation !== state.filters.valuation) return false;
-        if (q && !`${r.symbol} ${r.exchange} ${r.note}`.toLowerCase().includes(q)) return false;
-        return true;
-      });
+      if (state.filters.liquidity !== "ALL" && r.liquidity !== state.filters.liquidity) return false;
+      if (state.filters.valuation !== "ALL" && r.valuation !== state.filters.valuation) return false;
+      if (q && !`${r.symbol} ${r.exchange} ${r.status} ${r.note}`.toLowerCase().includes(q)) return false;
+      return true;
+    }
 
-      const titles = {
-        sec1: "1. Tìm kiếm cơ hội",
-        sec2: "2. Cảnh báo rủi ro",
-        sec3: "3. Tín hiệu mua/bán",
-        sec4: "4. Lịch sử lệnh",
-        sec5: "5. Phái sinh VN30F1M",
-        sec6: "6. Chiến lược theo kịch bản",
-        sec7: "7. Cơ cấu tài khoản lỗ",
-        sec8: "8. Tư vấn chuyên sâu"
-      };
-
-      const rowsHtml = filtered.length
+    function renderScreenerSection(title, subtitle, rows, isRisk) {
+      const filtered = rows.filter(matchScreenerRow);
+      const body = filtered.length
         ? filtered.map((r) => {
-            const isLocked = r.locked && state.gateEnabled;
-            if (isLocked) {
+            if (r.locked && state.gateEnabled) {
               return `
                 <tr class="surface-hover">
-                  <td class="py-3.5 px-4 whitespace-nowrap"><span class="locked-blur font-extrabold">XXX</span> <span class="text-xs text-slate-400">${escapeHtml(r.exchange)}</span></td>
+                  <td class="py-3.5 px-4 whitespace-nowrap"><span class="locked-blur font-extrabold">XXX</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-[11px] font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></td>
                   <td class="py-3.5 px-4 whitespace-nowrap"><span class="locked-blur">Nội dung Trả phí</span></td>
                   <td class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-200">${escapeHtml(r.liquidity)}</td>
                   <td class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num text-slate-200">${escapeHtml(r.limit)}</td>
@@ -211,24 +252,28 @@
                 </tr>
               `;
             }
+            const symCls = isRisk ? "text-rose-300" : "text-white";
+            const statusCls = isRisk
+              ? "bg-rose-500/20 text-rose-200 border-rose-400/50"
+              : "bg-indigo-500/20 text-indigo-200 border-indigo-400/50";
             return `
               <tr class="surface-hover transition">
-                <td class="py-3.5 px-4 whitespace-nowrap"><span class="font-extrabold text-white">${escapeHtml(r.symbol)}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-[11px] font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></td>
-                <td class="py-3.5 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-200 border border-indigo-400/50">${escapeHtml(r.status)}</span></td>
+                <td class="py-3.5 px-4 whitespace-nowrap"><span class="font-extrabold ${symCls}">${escapeHtml(r.symbol)}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-[11px] font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></td>
+                <td class="py-3.5 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${statusCls}">${escapeHtml(r.status)}</span></td>
                 <td class="py-3.5 px-4 whitespace-nowrap text-xs font-semibold text-slate-200">${escapeHtml(r.liquidity)}</td>
                 <td class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num font-semibold text-slate-200">${escapeHtml(r.limit)}</td>
                 <td class="py-3.5 px-4 whitespace-nowrap text-xs text-emerald-300">${escapeHtml(r.valuation)}</td>
-                <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded-md text-xs bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">${escapeHtml(r.note)}</span></td>
+                <td class="py-3.5 px-4">${r.note ? `<span class="px-2 py-0.5 rounded-md text-xs bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">${escapeHtml(r.note)}</span>` : `<span class="text-xs text-slate-500">—</span>`}</td>
               </tr>
             `;
           }).join("")
-        : `<tr><td colspan="6" class="py-8 text-center text-xs text-slate-400">Không có dữ liệu phù hợp bộ lọc.</td></tr>`;
+        : `<tr><td colspan="6" class="py-8 text-center text-xs text-slate-400">Không có mã phù hợp bộ lọc.</td></tr>`;
 
-      document.getElementById("mainWorkspace").innerHTML = `
+      return `
         <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
           <div class="pb-4 border-b border-[#1E293B]">
-            <h2 class="text-lg sm:text-xl font-bold text-white">${escapeHtml(titles[state.activeTab] || titles.sec1)}</h2>
-            <p class="text-xs text-slate-400 mt-0.5">Bản giao diện tĩnh xuất bản trước — sẵn sàng kết nối dữ liệu ở bước sau.</p>
+            <h2 class="text-lg sm:text-xl font-bold text-white">${escapeHtml(title)}</h2>
+            <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(subtitle)}</p>
           </div>
           <div class="overflow-x-auto rounded-xl border border-[#1E293B]">
             <table class="w-full text-left border-collapse">
@@ -242,11 +287,359 @@
                   <th class="py-3 px-4">Ghi chú cố vấn</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-[#1E293B]/80 text-sm">${rowsHtml}</tbody>
+              <tbody class="divide-y divide-[#1E293B]/80 text-sm">${body}</tbody>
             </table>
           </div>
         </div>
       `;
+    }
+
+    function renderLockedCard(title, desc) {
+      return `
+        <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
+          <div class="pb-4 border-b border-[#1E293B]"><h2 class="text-lg sm:text-xl font-bold text-white">${escapeHtml(title)}</h2></div>
+          <div class="p-8 rounded-2xl bg-[#0B0F17] border border-[#1E293B] text-center space-y-3">
+            <h3 class="text-base font-bold text-white">Nội dung dành cho thành viên Trả phí</h3>
+            <p class="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">${escapeHtml(desc)}</p>
+            <button type="button" onclick="switchTab('sec8')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
+              Đăng ký tư vấn &amp; Nâng cấp
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSection3() {
+      if (state.gateEnabled) {
+        return renderLockedCard("3. Tín hiệu mua/bán", "Danh sách tín hiệu đang mở, vùng giá tham khảo, mục tiêu và mức dừng lỗ hiển thị cho thành viên Trả phí.");
+      }
+      const q = state.filters.search.trim().toLowerCase();
+      const rows = state.signals.filter((r) => !q || `${r.symbol} ${r.exchange} ${r.note}`.toLowerCase().includes(q));
+      const body = rows.map((r) => `
+        <tr class="surface-hover transition">
+          <td class="py-3.5 px-4 whitespace-nowrap"><span class="font-extrabold text-white">${escapeHtml(r.symbol)}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-[11px] font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></td>
+          <td class="py-3.5 px-4 whitespace-nowrap text-xs font-bold text-white font-mono-num">${escapeHtml(r.refZone)} đ</td>
+          <td class="py-3.5 px-4 whitespace-nowrap text-xs font-bold text-emerald-400 font-mono-num">${escapeHtml(r.target)} đ</td>
+          <td class="py-3.5 px-4 whitespace-nowrap text-xs font-bold text-rose-400 font-mono-num">${escapeHtml(r.stopLoss)} đ</td>
+          <td class="py-3.5 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">${escapeHtml(r.status)}</span></td>
+          <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded-md text-xs bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">${escapeHtml(r.note)}</span></td>
+        </tr>
+      `).join("");
+
+      return `
+        <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
+          <div class="pb-4 border-b border-[#1E293B]">
+            <h2 class="text-lg sm:text-xl font-bold text-white">3. Tín hiệu mua/bán</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Danh sách vị thế đang theo dõi kèm vùng giá tham khảo, mục tiêu và mức dừng lỗ.</p>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-[#1E293B]">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[#0B0F17] border-b border-[#1E293B] text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-3 px-4">Mã / Sàn</th>
+                  <th class="py-3 px-4">Vùng giá tham khảo</th>
+                  <th class="py-3 px-4">Mục tiêu</th>
+                  <th class="py-3 px-4">Dừng lỗ</th>
+                  <th class="py-3 px-4">Trạng thái</th>
+                  <th class="py-3 px-4">Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#1E293B]/80 text-sm">${body}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSection4() {
+      const q = state.filters.search.trim().toLowerCase();
+      const rows = state.tradeHistory.filter((r) => !q || `${r.symbol} ${r.exchange} ${r.note}`.toLowerCase().includes(q));
+      const total = rows.length;
+      const wins = rows.filter((r) => r.win).length;
+      const winRate = total ? ((wins / total) * 100).toFixed(1) : "0.0";
+
+      const body = rows.map((r) => `
+        <tr class="surface-hover transition">
+          <td class="py-3.5 px-4 whitespace-nowrap"><span class="font-extrabold text-white">${escapeHtml(r.symbol)}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-[11px] font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></td>
+          <td class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.entry)}</td>
+          <td class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.exit)}</td>
+          <td class="py-3.5 px-4 whitespace-nowrap font-bold font-mono-num ${r.win ? "text-emerald-400" : "text-rose-400"}">${escapeHtml(r.pnl)}</td>
+          <td class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.days)}</td>
+          <td class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-400">${escapeHtml(r.date)}</td>
+          <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded-md text-xs bg-[#0B0F17] text-slate-200 border border-[#1E293B]">${escapeHtml(r.note)}</span></td>
+        </tr>
+      `).join("");
+
+      return `
+        <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
+          <div class="pb-4 border-b border-[#1E293B]">
+            <h2 class="text-lg sm:text-xl font-bold text-white">4. Lịch sử lệnh</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Nhật ký tất toán minh bạch kèm thống kê hiệu suất.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="p-4 rounded-xl bg-[#0B0F17] border border-[#1E293B]">
+              <div class="text-xs text-slate-400">Tỷ lệ thắng (Win-rate)</div>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span class="text-2xl font-extrabold text-emerald-400 font-mono-num">${winRate}%</span>
+                <span class="text-xs font-semibold text-slate-400 font-mono-num">(${wins}/${total} lệnh)</span>
+              </div>
+            </div>
+            <div class="p-4 rounded-xl bg-[#0B0F17] border border-[#1E293B]">
+              <div class="text-xs text-slate-400">Thời gian nắm giữ TB</div>
+              <div class="text-2xl font-extrabold text-indigo-300 mt-1 font-mono-num">5 ngày</div>
+            </div>
+            <div class="p-4 rounded-xl bg-[#0B0F17] border border-[#1E293B]">
+              <div class="text-xs text-slate-400">Tổng số lệnh đã đóng</div>
+              <div class="text-2xl font-extrabold text-white mt-1 font-mono-num">${total}</div>
+            </div>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-[#1E293B]">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[#0B0F17] border-b border-[#1E293B] text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-3 px-4">Mã / Sàn</th>
+                  <th class="py-3 px-4">Giá vào</th>
+                  <th class="py-3 px-4">Giá đóng</th>
+                  <th class="py-3 px-4">Hiệu suất (%)</th>
+                  <th class="py-3 px-4">Nắm giữ</th>
+                  <th class="py-3 px-4">Ngày đóng</th>
+                  <th class="py-3 px-4">Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#1E293B]/80 text-sm">${body}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSection5() {
+      const liveBlock = state.gateEnabled
+        ? `<div class="p-6 rounded-2xl bg-[#0B0F17] border border-[#1E293B] text-center space-y-2.5">
+            <div class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35">
+              Tín hiệu realtime trong phiên • Dành cho thành viên Trả phí
+            </div>
+            <p class="text-xs text-slate-400 max-w-lg mx-auto">Vùng vào, mục tiêu và mức cắt lỗ hợp đồng <strong class="text-slate-200">VN30F1M</strong> mở cho gói Trả phí.</p>
+            <button type="button" onclick="switchTab('sec8')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">Đăng ký tư vấn &amp; Nâng cấp</button>
+          </div>`
+        : `<div class="overflow-x-auto rounded-xl border border-[#1E293B]">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[#0B0F17] border-b border-[#1E293B] text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-3 px-4">Hợp đồng</th><th class="py-3 px-4">Vị thế</th><th class="py-3 px-4">Vùng vào</th><th class="py-3 px-4">Mục tiêu</th><th class="py-3 px-4">Cắt lỗ</th><th class="py-3 px-4">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#1E293B]/80 text-sm">
+                ${state.derivativesLive.map((d) => `
+                  <tr class="surface-hover">
+                    <td class="py-3.5 px-4 font-extrabold text-white">${escapeHtml(d.contract)}</td>
+                    <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">${escapeHtml(d.side)}</span></td>
+                    <td class="py-3.5 px-4 text-xs font-bold font-mono-num text-white">${escapeHtml(d.entry)}</td>
+                    <td class="py-3.5 px-4 text-xs font-bold font-mono-num text-emerald-400">${escapeHtml(d.target)}</td>
+                    <td class="py-3.5 px-4 text-xs font-bold font-mono-num text-rose-400">${escapeHtml(d.stopLoss)}</td>
+                    <td class="py-3.5 px-4 text-xs text-emerald-300">${escapeHtml(d.status)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>`;
+
+      const histBody = state.derivativesHistory.map((h) => `
+        <tr class="surface-hover">
+          <td class="py-3 px-4 text-xs font-mono-num text-slate-300">${escapeHtml(h.date)}</td>
+          <td class="py-3 px-4 text-xs font-bold text-white">${escapeHtml(h.contract)}</td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-xs font-bold border ${h.side === "LONG" ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35" : "bg-rose-500/15 text-rose-300 border-rose-500/35"}">${escapeHtml(h.side)}</span></td>
+          <td class="py-3 px-4 text-xs font-mono-num text-slate-300">${escapeHtml(h.entry)}</td>
+          <td class="py-3 px-4 text-xs font-mono-num text-slate-300">${escapeHtml(h.exit)}</td>
+          <td class="py-3 px-4 text-xs font-bold font-mono-num ${h.positive ? "text-emerald-400" : "text-rose-400"}">${escapeHtml(h.result)}</td>
+          <td class="py-3 px-4 text-xs text-slate-300">${escapeHtml(h.note)}</td>
+        </tr>
+      `).join("");
+
+      return `
+        <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-6">
+          <div class="pb-4 border-b border-[#1E293B]">
+            <h2 class="text-lg sm:text-xl font-bold text-white">5. Phái sinh VN30F1M</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Tín hiệu trong phiên và lịch sử lệnh phái sinh tổng hợp theo ngày.</p>
+          </div>
+          ${liveBlock}
+          <div class="pt-3 border-t border-[#1E293B] space-y-3">
+            <h3 class="text-sm sm:text-base font-bold text-white">Lịch sử lệnh phái sinh từng ngày</h3>
+            <div class="overflow-x-auto rounded-xl border border-[#1E293B]">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#0B0F17] border-b border-[#1E293B] text-xs font-bold uppercase tracking-wider text-slate-400">
+                    <th class="py-3 px-4">Ngày</th><th class="py-3 px-4">Hợp đồng</th><th class="py-3 px-4">Vị thế</th><th class="py-3 px-4">Điểm vào</th><th class="py-3 px-4">Điểm đóng</th><th class="py-3 px-4">Kết quả</th><th class="py-3 px-4">Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#1E293B]/80 text-sm">${histBody}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSection6() {
+      if (state.gateEnabled) {
+        return renderLockedCard("6. Chiến lược giao dịch theo kịch bản", "Mỗi mã cổ phiếu gồm 3 kịch bản (Tích cực, Tiêu cực, Đi ngang) dành cho thành viên Trả phí.");
+      }
+      const cur = state.scenarios.find((s) => s.symbol === state.selectedScenario) || state.scenarios[0];
+      const tabs = state.scenarios.map((s) => `
+        <button type="button" onclick="state.selectedScenario='${escapeHtml(s.symbol)}';renderWorkspace();" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+          s.symbol === cur.symbol ? "bg-indigo-600 text-white border-indigo-500" : "bg-[#0B0F17] text-slate-300 border-[#1E293B]"
+        }">${escapeHtml(s.symbol)}</button>
+      `).join("");
+
+      const boxes = [
+        { k: "positive", label: "Tích cực", cls: "border-emerald-400 bg-emerald-500/15" },
+        { k: "negative", label: "Tiêu cực", cls: "border-rose-400 bg-rose-500/15" },
+        { k: "sideways", label: "Đi ngang", cls: "border-amber-300 bg-amber-400/15" }
+      ].map((b) => {
+        const active = cur.active === b.k;
+        const item = cur[b.k];
+        return `
+          <div class="rounded-2xl border-2 p-5 space-y-2.5 ${active ? `${b.cls} ring-2 ring-white/25` : "bg-[#0B0F17] border-[#1E293B] opacity-80"}">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-base font-extrabold text-white">${b.label}</h3>
+              ${active ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white text-slate-900">Hiện tại</span>` : ""}
+            </div>
+            <p class="text-xs font-semibold text-slate-200">${escapeHtml(item.cond)}</p>
+            <p class="text-xs text-slate-300 pt-2 border-t border-white/10 leading-relaxed">${escapeHtml(item.plan)}</p>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
+          <div class="pb-4 border-b border-[#1E293B]">
+            <h2 class="text-lg sm:text-xl font-bold text-white">6. Chiến lược giao dịch theo kịch bản</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Chọn mã để xem điều kiện kích hoạt và kế hoạch hành động theo từng kịch bản.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">${tabs}</div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">${boxes}</div>
+        </div>
+      `;
+    }
+
+    function addRestructureRow() {
+      state.restructureRows.push({ symbol: "", buyPrice: "", currentPrice: "", volume: "" });
+      renderWorkspace();
+    }
+
+    function renderSection7() {
+      if (state.gateEnabled) {
+        return renderLockedCard("7. Cơ cấu tài khoản lỗ", "Công cụ nhập danh mục đang nắm giữ và gửi yêu cầu cơ cấu dành cho thành viên Trả phí.");
+      }
+      const rows = state.restructureRows.map((r, i) => {
+        const buy = Number(r.buyPrice) || 0;
+        const cur = Number(r.currentPrice) || 0;
+        const vol = Number(r.volume) || 0;
+        const pct = buy > 0 && cur > 0 ? (((cur - buy) / buy) * 100).toFixed(2) + "%" : "—";
+        const pnl = buy > 0 && cur > 0 && vol > 0 ? Math.round((cur - buy) * vol).toLocaleString("vi-VN") + " đ" : "—";
+        return `
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-3 rounded-xl bg-[#111827] border border-[#1E293B]">
+            <input type="text" value="${escapeHtml(r.symbol)}" onchange="state.restructureRows[${i}].symbol=this.value.toUpperCase();renderWorkspace();" placeholder="Mã CP" class="sm:col-span-2 rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-xs text-white uppercase" />
+            <input type="number" value="${escapeHtml(r.buyPrice)}" onchange="state.restructureRows[${i}].buyPrice=this.value;renderWorkspace();" placeholder="Giá vốn" class="sm:col-span-2 rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-xs text-white font-mono-num" />
+            <input type="number" value="${escapeHtml(r.currentPrice)}" onchange="state.restructureRows[${i}].currentPrice=this.value;renderWorkspace();" placeholder="Giá hiện tại" class="sm:col-span-2 rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-xs text-white font-mono-num" />
+            <input type="number" value="${escapeHtml(r.volume)}" onchange="state.restructureRows[${i}].volume=this.value;renderWorkspace();" placeholder="Khối lượng" class="sm:col-span-2 rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-xs text-white font-mono-num" />
+            <div class="sm:col-span-4 text-right font-mono-num text-xs font-bold text-slate-200">${escapeHtml(pct)} • ${escapeHtml(pnl)}</div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
+          <div class="pb-4 border-b border-[#1E293B]">
+            <h2 class="text-lg sm:text-xl font-bold text-white">7. Cơ cấu tài khoản lỗ</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Nhập danh mục nắm giữ để xem nhanh mức biến động và gửi yêu cầu cơ cấu.</p>
+          </div>
+          <form onsubmit="event.preventDefault();showNotice('Đã ghi nhận danh mục xem trước.');" class="p-4 sm:p-5 rounded-2xl bg-[#0B0F17] border border-[#1E293B] space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">Danh sách mã nắm giữ</h3>
+              <button type="button" onclick="addRestructureRow()" class="px-2.5 py-1 rounded-lg bg-[#1E293B] text-xs font-semibold text-indigo-300 cursor-pointer">+ Thêm mã</button>
+            </div>
+            <div class="space-y-2.5">${rows}</div>
+            <div class="flex justify-end">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold cursor-pointer">Gửi danh mục nhận tư vấn</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    function renderSection8() {
+      const list = state.bookings.map((b) => `
+        <div class="p-3.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-white">${escapeHtml(b.name)}</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">${escapeHtml(b.status)}</span>
+          </div>
+          <div class="text-xs text-indigo-300 font-semibold">${escapeHtml(b.need)} (${escapeHtml(b.nav)})</div>
+          <div class="text-xs text-slate-400">Ngày ${escapeHtml(b.date)} • ${escapeHtml(b.slot)}</div>
+        </div>
+      `).join("");
+
+      return `
+        <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
+          <div class="pb-4 border-b border-[#1E293B]">
+            <h2 class="text-lg sm:text-xl font-bold text-white">8. Tư vấn chuyên sâu</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Đặt lịch trao đổi trực tiếp theo nhu cầu danh mục, ngày và khung giờ mong muốn.</p>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form onsubmit="event.preventDefault();state.bookings.unshift({name:document.getElementById('bName').value||'Khách hàng',nav:document.getElementById('bNav').value,need:document.getElementById('bNeed').value,date:document.getElementById('bDate').value||'05/12/2026',slot:document.getElementById('bSlot').value||'20:00 – 21:00',status:'Chờ xác nhận'});renderWorkspace();showNotice('Đã gửi yêu cầu đặt lịch.');" class="lg:col-span-7 p-5 rounded-2xl bg-[#0B0F17] border border-[#1E293B] space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">Họ tên *</label>
+                  <input id="bName" type="text" required placeholder="VD: Nguyễn Văn A" class="w-full rounded-xl border border-[#1E293B] bg-[#111827] px-3.5 py-2 text-sm text-white" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">Quy mô NAV</label>
+                  <select id="bNav" class="w-full rounded-xl border border-[#1E293B] bg-[#111827] px-3 py-2 text-sm text-white">
+                    <option>Dưới 1 tỷ</option><option selected>1 – 5 tỷ</option><option>5 – 20 tỷ</option><option>Trên 20 tỷ</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">Nhu cầu tư vấn</label>
+                  <select id="bNeed" class="w-full rounded-xl border border-[#1E293B] bg-[#111827] px-3 py-2 text-sm text-white">
+                    <option>Xây dựng chiến lược đầu tư</option><option>Cơ cấu tài khoản lỗ</option><option>Quản trị rủi ro danh mục</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">Ngày &amp; khung giờ</label>
+                  <div class="grid grid-cols-2 gap-2">
+                    <input id="bDate" type="date" class="rounded-xl border border-[#1E293B] bg-[#111827] px-2.5 py-2 text-xs text-white [color-scheme:dark]" />
+                    <input id="bSlot" type="text" placeholder="20:00 – 21:00" class="rounded-xl border border-[#1E293B] bg-[#111827] px-2.5 py-2 text-xs text-white" />
+                  </div>
+                </div>
+              </div>
+              <div class="flex justify-end">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold cursor-pointer">Gửi đặt lịch hẹn</button>
+              </div>
+            </form>
+            <div class="lg:col-span-5 p-5 rounded-2xl bg-[#0B0F17]/70 border border-[#1E293B] space-y-3">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Lịch hẹn đã đăng ký (${state.bookings.length})</h3>
+              <div class="space-y-2.5">${list}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWorkspace() {
+      const map = {
+        sec1: () => renderScreenerSection("1. Tìm kiếm cơ hội", "Danh sách cổ phiếu đạt tiêu chuẩn sàng lọc sau phiên.", state.opportunities, false),
+        sec2: () => renderScreenerSection("2. Cảnh báo rủi ro", "Danh sách mã có tín hiệu suy yếu hoặc biến động cần lưu ý quản trị rủi ro.", state.risks, true),
+        sec3: renderSection3,
+        sec4: renderSection4,
+        sec5: renderSection5,
+        sec6: renderSection6,
+        sec7: renderSection7,
+        sec8: renderSection8
+      };
+      document.getElementById("mainWorkspace").innerHTML = (map[state.activeTab] || map.sec1)();
     }
 
     function renderAll() {
@@ -256,11 +649,16 @@
           ? "nav-tab px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-indigo-600 text-white transition cursor-pointer"
           : "nav-tab px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-[#111827] text-slate-400 hover:text-white border border-[#1E293B] transition cursor-pointer";
       });
+      const showFilter = ["sec1", "sec2", "sec3", "sec4", "sec5"].includes(state.activeTab);
+      document.getElementById("filterBar").classList.toggle("hidden", !showFilter);
+      const showAdv = ["sec1", "sec2"].includes(state.activeTab);
+      document.getElementById("liqFilterWrap").classList.toggle("hidden", !showAdv);
+      document.getElementById("valFilterWrap").classList.toggle("hidden", !showAdv);
+
       const adminWrap = document.getElementById("adminToolbarWrap");
       adminWrap.classList.toggle("hidden", !state.isAdmin);
       adminWrap.classList.toggle("flex", state.isAdmin);
-      const gateBtn = document.getElementById("gateToggleBtn");
-      gateBtn.textContent = state.gateEnabled ? "Cổng khóa: Bật" : "Cổng khóa: Tắt";
+      document.getElementById("gateToggleBtn").textContent = state.gateEnabled ? "Cổng khóa: Bật" : "Cổng khóa: Tắt";
       renderWorkspace();
     }
 
