@@ -164,8 +164,8 @@
 
         <div class="flex items-center gap-2 flex-wrap">
           <div id="adminToolbarWrap" class="hidden items-center gap-2 flex-wrap"></div>
-          <span id="roleBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800/80 text-slate-300 border border-slate-700">
-            Khách vãng lai
+          <span id="roleBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+            Mở trải nghiệm toàn bộ tính năng
           </span>
         </div>
       </div>
@@ -228,7 +228,7 @@
     <div id="mainWorkspace"></div>
   </main>
 
-  <!-- Hộp thoại Đăng nhập / Đăng ký -->
+  <!-- Hộp thoại Đăng nhập / Đăng ký (hỗ trợ Email & Số điện thoại) -->
   <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-2xl bg-[#111827] border border-[#1E293B] p-6 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between">
@@ -241,19 +241,38 @@
         <button id="switchToSignupBtn" type="button" class="py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white cursor-pointer">Đăng ký mới</button>
       </div>
 
+      <div class="flex items-center gap-2 text-xs">
+        <span class="text-slate-400">Phương thức:</span>
+        <button id="methodEmailBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white font-semibold border border-slate-600 cursor-pointer">Email</button>
+        <button id="methodPhoneBtn" type="button" class="px-2.5 py-1 rounded-lg bg-[#0B0F17] text-slate-400 hover:text-white border border-[#1E293B] cursor-pointer">Số điện thoại</button>
+      </div>
+
       <form id="authForm" class="space-y-4">
         <div id="authFullNameWrap" class="hidden">
           <label for="authFullName" class="block text-xs font-semibold text-slate-300 mb-1">Họ tên hiển thị</label>
           <input id="authFullName" type="text" placeholder="VD: Nguyễn Văn A" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
-        <div>
+
+        <div id="authEmailWrap">
           <label for="authEmail" class="block text-xs font-semibold text-slate-300 mb-1">Email *</label>
-          <input id="authEmail" type="email" required placeholder="ban@email.com" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input id="authEmail" type="email" placeholder="ban@email.com" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
+
+        <div id="authPhoneWrap" class="hidden">
+          <label for="authPhone" class="block text-xs font-semibold text-slate-300 mb-1">Số điện thoại *</label>
+          <input id="authPhone" type="tel" placeholder="VD: 0912345678 hoặc +84912345678" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div id="authOptionalPhoneWrap" class="hidden">
+          <label for="authOptionalPhone" class="block text-xs font-semibold text-slate-300 mb-1">Số điện thoại liên hệ (tùy chọn)</label>
+          <input id="authOptionalPhone" type="tel" placeholder="VD: 0912345678" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
         <div>
           <label for="authPassword" class="block text-xs font-semibold text-slate-300 mb-1">Mật khẩu * (tối thiểu 6 ký tự)</label>
           <input id="authPassword" type="password" required minlength="6" placeholder="••••••••" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
+
         <p id="authErrorMsg" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></p>
         <button id="authSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition cursor-pointer">
           Đăng nhập
@@ -276,10 +295,14 @@
   <div id="toastNotice" aria-live="polite" class="hidden fixed bottom-5 right-5 z-50 rounded-xl bg-[#111827] border border-slate-600 px-4 py-3 text-xs text-slate-100 shadow-2xl max-w-sm"></div>
 
   <script>
+    // Công tắc mặc định (tự đồng bộ theo cột early_open_access trong bảng market_meta của Supabase)
+    let EARLY_OPEN_ACCESS = true;
+
     const state = {
       role: "guest", // "guest" | "free" | "paid" | "admin"
-      userEmail: "",
+      userLabel: "",
       authMode: "login", // "login" | "signup"
+      authMethod: "email", // "email" | "phone"
       sessionDate: "04/12/2026",
       activeTab: "sec1",
       selectedScenario: "",
@@ -287,13 +310,29 @@
       publicOpportunities: [
         { symbol: "MBB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", note: "Dòng tiền vào tốt", noteTone: "positive", locked: false },
         { symbol: "FPT", exchange: "HOSE", status: "Đang theo dõi", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", note: "Chia nhỏ lệnh", noteTone: "neutral", locked: false },
-        { exchange: "HOSE", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", locked: true },
-        { exchange: "HOSE", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", locked: true }
+        { symbol: "ACB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", note: "Tích lũy nền chặt", noteTone: "positive", locked: true },
+        { symbol: "SSI", exchange: "HOSE", status: "Đang theo dõi", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", note: "Chờ xác nhận khối lượng", noteTone: "neutral", locked: true }
       ],
       publicRisks: [
         { symbol: "VHM", exchange: "HOSE", status: "Rủi ro mới xuất hiện", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", note: "Động lượng hạ nhiệt", locked: false },
         { symbol: "NVL", exchange: "HOSE", status: "Đang trong nhịp điều chỉnh", liquidity: "Yếu", limit: "Tối đa 200tr", valuation: "Cao", note: "Biên độ lớn", locked: false },
-        { exchange: "HOSE", liquidity: "Trung bình", limit: "Tối đa 1 tỷ", valuation: "Hợp lý", locked: true }
+        { symbol: "DIG", exchange: "HOSE", status: "Rủi ro mới xuất hiện", liquidity: "Trung bình", limit: "Tối đa 1 tỷ", valuation: "Hợp lý", note: "Áp lực bán vùng kháng cự", locked: true }
+      ],
+      publicSignals: [
+        { symbol: "MBB", exchange: "HOSE", action: "THEO DÕI MUA", entryZone: "24.200 – 24.600 đ", target: "26.800 đ", stopLoss: "23.300 đ", note: "Ưu tiên giải ngân từng phần khi giữ vững hỗ trợ" },
+        { symbol: "FPT", exchange: "HOSE", action: "THEO DÕI MUA", entryZone: "136.000 – 138.000 đ", target: "148.000 đ", stopLoss: "131.500 đ", note: "Chia nhỏ lệnh theo nhịp rung lắc" }
+      ],
+      publicDerivativesLive: {
+        contract: "VN30F1M",
+        bias: "LONG theo nhịp hồi",
+        entryZone: "1.324,0 – 1.326,0",
+        target: "1.334,0",
+        stopLoss: "1.320,5",
+        note: "Quản trị tỷ trọng chặt, không giữ vị thế qua đêm nếu biến động mạnh"
+      },
+      publicScenarios: [
+        { symbol: "MBB", exchange: "HOSE", bull: "Vượt 24.800 đ kèm thanh khoản cao → hướng tới vùng 26.800 đ.", base: "Tích lũy trong biên 24.000 – 24.800 đ → tiếp tục quan sát.", bear: "Thủng 23.300 đ cuối phiên → hạ tỷ trọng để bảo toàn vốn." },
+        { symbol: "FPT", exchange: "HOSE", bull: "Giữ trên 138.500 đ → mở rộng nhịp tăng lên 148.000 đ.", base: "Đi ngang 135.000 – 138.500 đ → giữ vị thế thăm dò.", bear: "Mất mốc 131.500 đ → kích hoạt kỷ luật dừng lỗ." }
       ],
       publicTradeHistory: [
         { symbol: "TCB", exchange: "HOSE", entry: "22.500 đ", exit: "24.300 đ", pnl: "+8,00%", win: true, days: "6 ngày", date: "27/11/2026", note: "Vượt kháng cự" },
@@ -309,7 +348,17 @@
     };
 
     function hasPaidAccess() {
+      if (EARLY_OPEN_ACCESS) return true;
       return state.role === "paid" || state.role === "admin";
+    }
+
+    function normalizeVnPhone(raw) {
+      const cleaned = String(raw || "").replace(/[\s.\-()]/g, "");
+      if (!cleaned) return "";
+      if (cleaned.startsWith("+")) return cleaned;
+      if (cleaned.startsWith("0")) return "+84" + cleaned.slice(1);
+      if (cleaned.startsWith("84")) return "+" + cleaned;
+      return "+84" + cleaned;
     }
 
     function escapeHtml(unsafe) {
@@ -329,22 +378,28 @@
     function renderAuthHeader() {
       const slot = document.getElementById("authStatusSlot");
       const badge = document.getElementById("roleBadge");
-      const roleLabels = {
-        guest: { text: "Khách vãng lai", cls: "bg-slate-800/80 text-slate-300 border-slate-700" },
-        free: { text: "Thành viên Miễn phí", cls: "bg-indigo-500/15 text-indigo-300 border-indigo-500/40" },
-        paid: { text: "Thành viên Trả phí", cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40" },
-        admin: { text: "Quản trị viên", cls: "bg-amber-500/15 text-amber-300 border-amber-500/40" }
-      };
-      const rInfo = roleLabels[state.role] || roleLabels.guest;
+
       if (badge) {
-        badge.textContent = rInfo.text;
-        badge.className = `px-2.5 py-1 rounded-full text-xs font-bold border ${rInfo.cls}`;
+        if (EARLY_OPEN_ACCESS && (state.role === "guest" || state.role === "free")) {
+          badge.textContent = "Mở trải nghiệm toàn bộ tính năng";
+          badge.className = "px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40";
+        } else {
+          const roleLabels = {
+            guest: { text: "Khách vãng lai", cls: "bg-slate-800/80 text-slate-300 border-slate-700" },
+            free: { text: "Thành viên Miễn phí", cls: "bg-indigo-500/15 text-indigo-300 border-indigo-500/40" },
+            paid: { text: "Thành viên Trả phí", cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40" },
+            admin: { text: "Quản trị viên", cls: "bg-amber-500/15 text-amber-300 border-amber-500/40" }
+          };
+          const rInfo = roleLabels[state.role] || roleLabels.guest;
+          badge.textContent = rInfo.text;
+          badge.className = `px-2.5 py-1 rounded-full text-xs font-bold border ${rInfo.cls}`;
+        }
       }
 
       if (!slot) return;
-      if (state.userEmail) {
+      if (state.userLabel) {
         slot.innerHTML = `
-          <span class="text-slate-300 font-medium">${escapeHtml(state.userEmail)}</span>
+          <span class="text-slate-300 font-medium">${escapeHtml(state.userLabel)}</span>
           <button id="logoutBtn" type="button" class="px-3 py-1 rounded-full bg-[#111827] hover:bg-rose-500/20 border border-[#1E293B] hover:border-rose-500/40 text-slate-200 hover:text-rose-200 font-semibold transition cursor-pointer">
             Đăng xuất
           </button>
@@ -361,6 +416,38 @@
         `;
         document.getElementById("openLoginBtn").addEventListener("click", () => openAuthModal("login"));
         document.getElementById("openSignupBtn").addEventListener("click", () => openAuthModal("signup"));
+      }
+    }
+
+    function updateAuthMethodUI() {
+      const emailBtn = document.getElementById("methodEmailBtn");
+      const phoneBtn = document.getElementById("methodPhoneBtn");
+      const emailWrap = document.getElementById("authEmailWrap");
+      const phoneWrap = document.getElementById("authPhoneWrap");
+      const optPhoneWrap = document.getElementById("authOptionalPhoneWrap");
+      const emailInput = document.getElementById("authEmail");
+      const phoneInput = document.getElementById("authPhone");
+
+      if (state.authMethod === "phone") {
+        phoneBtn.className = "px-2.5 py-1 rounded-lg bg-slate-800 text-white font-semibold border border-slate-600 cursor-pointer";
+        emailBtn.className = "px-2.5 py-1 rounded-lg bg-[#0B0F17] text-slate-400 hover:text-white border border-[#1E293B] cursor-pointer";
+        phoneWrap.classList.remove("hidden");
+        emailWrap.classList.add("hidden");
+        optPhoneWrap.classList.add("hidden");
+        phoneInput.required = true;
+        emailInput.required = false;
+      } else {
+        emailBtn.className = "px-2.5 py-1 rounded-lg bg-slate-800 text-white font-semibold border border-slate-600 cursor-pointer";
+        phoneBtn.className = "px-2.5 py-1 rounded-lg bg-[#0B0F17] text-slate-400 hover:text-white border border-[#1E293B] cursor-pointer";
+        emailWrap.classList.remove("hidden");
+        phoneWrap.classList.add("hidden");
+        emailInput.required = true;
+        phoneInput.required = false;
+        if (state.authMode === "signup") {
+          optPhoneWrap.classList.remove("hidden");
+        } else {
+          optPhoneWrap.classList.add("hidden");
+        }
       }
     }
 
@@ -390,6 +477,7 @@
         loginTab.className = "py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white cursor-pointer";
         signupTab.className = "py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white cursor-pointer";
       }
+      updateAuthMethodUI();
       modal.classList.remove("hidden");
     }
 
@@ -519,8 +607,8 @@
 
             return `
               <tr class="surface-hover transition">
-                <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span><span class="font-extrabold ${symCls}">${escapeHtml(r.symbol)}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></span></td>
-                <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${statusCls}">${escapeHtml(r.status)}</span></td>
+                <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span><span class="font-extrabold ${symCls}">${escapeHtml(r.symbol || "—")}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></span></td>
+                <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${statusCls}">${escapeHtml(r.status || "Đang theo dõi")}</span></td>
                 <td data-label="Thanh khoản" class="py-3.5 px-4 whitespace-nowrap">${liquidityMeter(r.liquidity)}</td>
                 <td data-label="${limitLabel}" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num font-semibold text-slate-200">${escapeHtml(r.limit)}</td>
                 <td data-label="Định giá" class="py-3.5 px-4 whitespace-nowrap">${valuationBadge(r.valuation)}</td>
@@ -571,10 +659,50 @@
     }
 
     function renderSection3() {
-      return renderLockedCard(
-        "3. Tín hiệu mua/bán",
-        "Danh sách tín hiệu đang mở, vùng giá tham khảo, mục tiêu và mức dừng lỗ sẽ được máy chủ trả về khi kết nối backend và xác thực quyền Trả phí."
-      );
+      if (!hasPaidAccess()) {
+        return renderLockedCard(
+          "3. Tín hiệu mua/bán",
+          "Danh sách tín hiệu đang mở, vùng giá tham khảo, mục tiêu và mức dừng lỗ dành riêng cho thành viên Trả phí."
+        );
+      }
+
+      const body = state.publicSignals.map((s) => `
+        <tr class="surface-hover transition">
+          <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span class="font-extrabold text-white">${escapeHtml(s.symbol)}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(s.exchange)}</span></td>
+          <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">${escapeHtml(s.action)}</span></td>
+          <td data-label="Vùng tham khảo" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num text-slate-200">${escapeHtml(s.entryZone)}</td>
+          <td data-label="Mục tiêu" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num font-bold text-emerald-400">${escapeHtml(s.target)}</td>
+          <td data-label="Dừng lỗ" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num font-bold text-rose-400">${escapeHtml(s.stopLoss)}</td>
+          <td data-label="Ghi chú" class="py-3.5 px-4 text-xs text-slate-300">${escapeHtml(s.note)}</td>
+        </tr>
+      `).join("");
+
+      return `
+        <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
+          <div class="pb-4 border-b border-[#1E293B] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-white">3. Tín hiệu mua/bán</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Vùng giá tham khảo, mục tiêu và mức quản trị rủi ro (thông tin tham khảo, không phải khuyến nghị mua/bán).</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">Đang mở trải nghiệm</span>
+          </div>
+          <div class="rounded-xl border border-[#1E293B] md:overflow-x-auto">
+            <table class="responsive-table w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[#0B0F17] border-b border-[#1E293B] text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-3 px-4">Mã / Sàn</th>
+                  <th class="py-3 px-4">Trạng thái</th>
+                  <th class="py-3 px-4">Vùng tham khảo</th>
+                  <th class="py-3 px-4">Mục tiêu</th>
+                  <th class="py-3 px-4">Dừng lỗ</th>
+                  <th class="py-3 px-4">Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#1E293B]/80 text-sm">${body}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
     }
 
     function renderSection4() {
@@ -652,16 +780,43 @@
     function renderSection5() {
       const q = state.filters.search.trim().toLowerCase();
       const histRows = state.publicDerivativesHistory.filter((h) => !q || `${h.contract} ${h.side} ${h.note}`.toLowerCase().includes(q));
+      const d = state.publicDerivativesLive;
 
-      const liveBlock = `
-        <div class="p-6 rounded-2xl bg-[#0B0F17] border border-[#1E293B] text-center space-y-2.5">
-          <div class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35">
-            Tín hiệu realtime trong phiên • Dành cho thành viên Trả phí
+      const liveBlock = hasPaidAccess()
+        ? `
+          <div class="p-5 rounded-2xl bg-[#0B0F17] border border-indigo-500/40 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+                Kịch bản tham khảo trong phiên • ${escapeHtml(d.contract)}
+              </span>
+              <span class="text-xs font-bold text-indigo-300">${escapeHtml(d.bias)}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div class="p-3 rounded-xl bg-[#111827] border border-[#1E293B]">
+                <div class="text-slate-400">Vùng tham khảo</div>
+                <div class="text-sm font-bold font-mono-num text-white mt-1">${escapeHtml(d.entryZone)}</div>
+              </div>
+              <div class="p-3 rounded-xl bg-[#111827] border border-[#1E293B]">
+                <div class="text-slate-400">Mục tiêu</div>
+                <div class="text-sm font-bold font-mono-num text-emerald-400 mt-1">${escapeHtml(d.target)}</div>
+              </div>
+              <div class="p-3 rounded-xl bg-[#111827] border border-[#1E293B]">
+                <div class="text-slate-400">Mức dừng lỗ</div>
+                <div class="text-sm font-bold font-mono-num text-rose-400 mt-1">${escapeHtml(d.stopLoss)}</div>
+              </div>
+            </div>
+            <p class="text-xs text-slate-300">${escapeHtml(d.note)}</p>
           </div>
-          <p class="text-xs text-slate-400 max-w-lg mx-auto">Vùng vào, mục tiêu và mức cắt lỗ hợp đồng <strong class="text-slate-200">VN30F1M</strong> được bảo vệ và trả về từ máy chủ cho tài khoản Trả phí.</p>
-          <button type="button" data-action="go-tab" data-target-tab="sec8" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">Đăng ký tư vấn &amp; Nâng cấp</button>
-        </div>
-      `;
+        `
+        : `
+          <div class="p-6 rounded-2xl bg-[#0B0F17] border border-[#1E293B] text-center space-y-2.5">
+            <div class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35">
+              Tín hiệu realtime trong phiên • Dành cho thành viên Trả phí
+            </div>
+            <p class="text-xs text-slate-400 max-w-lg mx-auto">Vùng vào, mục tiêu và mức cắt lỗ hợp đồng <strong class="text-slate-200">VN30F1M</strong> được bảo vệ cho tài khoản Trả phí.</p>
+            <button type="button" data-action="go-tab" data-target-tab="sec8" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">Đăng ký tư vấn &amp; Nâng cấp</button>
+          </div>
+        `;
 
       const histBody = histRows.length
         ? histRows.map((h) => `
@@ -708,10 +863,51 @@
     }
 
     function renderSection6() {
-      return renderLockedCard(
-        "6. Chiến lược giao dịch theo kịch bản",
-        "Các kịch bản Tích cực, Tiêu cực và Đi ngang cho từng mã cổ phiếu sẽ được máy chủ trả về sau khi kết nối backend và kiểm tra quyền Trả phí."
-      );
+      if (!hasPaidAccess()) {
+        return renderLockedCard(
+          "6. Chiến lược giao dịch theo kịch bản",
+          "Các kịch bản Tích cực, Tiêu cực và Đi ngang cho từng mã cổ phiếu dành riêng cho thành viên Trả phí."
+        );
+      }
+
+      const cards = state.publicScenarios.map((sc) => `
+        <div class="p-5 rounded-2xl bg-[#0B0F17] border border-[#1E293B] space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-base font-extrabold text-white">${escapeHtml(sc.symbol)}</span>
+              <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#111827] text-slate-400 border border-[#1E293B]">${escapeHtml(sc.exchange)}</span>
+            </div>
+            <span class="text-xs text-slate-400">3 kịch bản hành động</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs leading-relaxed">
+            <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+              <div class="font-bold text-emerald-300 mb-1">Kịch bản Tích cực</div>
+              <p class="text-slate-200">${escapeHtml(sc.bull)}</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-500/10 border border-slate-500/30">
+              <div class="font-bold text-slate-200 mb-1">Kịch bản Đi ngang</div>
+              <p class="text-slate-300">${escapeHtml(sc.base)}</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30">
+              <div class="font-bold text-rose-300 mb-1">Kịch bản Tiêu cực</div>
+              <p class="text-slate-200">${escapeHtml(sc.bear)}</p>
+            </div>
+          </div>
+        </div>
+      `).join("");
+
+      return `
+        <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
+          <div class="pb-4 border-b border-[#1E293B] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-white">6. Chiến lược giao dịch theo kịch bản</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Kế hoạch xử lý chủ động theo từng biến động giá thực tế trên thị trường.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">Đang mở trải nghiệm</span>
+          </div>
+          <div class="space-y-4">${cards}</div>
+        </div>
+      `;
     }
 
     function computeRestructureSummary(r) {
@@ -983,6 +1179,14 @@
     document.getElementById("closeAuthModalBtn").addEventListener("click", closeAuthModal);
     document.getElementById("switchToLoginBtn").addEventListener("click", () => openAuthModal("login"));
     document.getElementById("switchToSignupBtn").addEventListener("click", () => openAuthModal("signup"));
+    document.getElementById("methodEmailBtn").addEventListener("click", () => {
+      state.authMethod = "email";
+      updateAuthMethodUI();
+    });
+    document.getElementById("methodPhoneBtn").addEventListener("click", () => {
+      state.authMethod = "phone";
+      updateAuthMethodUI();
+    });
 
     const SUPABASE_URL = "https://qcysiyycrmwsxfztljdj.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_vlLbNTBR_IXLqEWJoLB6pw_4-ZgB0J2";
@@ -990,12 +1194,12 @@
 
     async function syncUserSession(user) {
       if (!user) {
-        state.userEmail = "";
+        state.userLabel = "";
         state.role = "guest";
         renderAll();
         return;
       }
-      state.userEmail = user.email || "";
+      state.userLabel = user.email || user.phone || "Thành viên";
       state.role = "free";
       try {
         const { data: profile } = await sbClient
@@ -1019,6 +1223,10 @@
     document.getElementById("authForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = document.getElementById("authEmail").value.trim();
+      const phoneRaw = state.authMethod === "phone"
+        ? document.getElementById("authPhone").value
+        : document.getElementById("authOptionalPhone").value;
+      const phone = normalizeVnPhone(phoneRaw);
       const password = document.getElementById("authPassword").value;
       const fullName = document.getElementById("authFullName").value.trim();
       const errBox = document.getElementById("authErrorMsg");
@@ -1029,26 +1237,28 @@
 
       try {
         if (state.authMode === "signup") {
-          const { data, error } = await sbClient.auth.signUp({
-            email,
-            password,
-            options: { data: { full_name: fullName } }
-          });
+          const payload = state.authMethod === "phone"
+            ? { phone, password, options: { data: { full_name: fullName, phone } } }
+            : { email, password, options: { data: { full_name: fullName, phone } } };
+          const { data, error } = await sbClient.auth.signUp(payload);
           if (error) throw error;
           closeAuthModal();
           if (data?.session) {
             showNotice("Đăng ký thành công! Bạn đã được đăng nhập.");
           } else {
-            showNotice("Đăng ký thành công! Hãy kiểm tra email xác nhận (nếu hệ thống yêu cầu) rồi đăng nhập.");
+            showNotice("Đăng ký thành công! Vui lòng xác nhận (email/SMS nếu hệ thống yêu cầu) rồi đăng nhập.");
           }
         } else {
-          const { error } = await sbClient.auth.signInWithPassword({ email, password });
+          const creds = state.authMethod === "phone"
+            ? { phone, password }
+            : { email, password };
+          const { error } = await sbClient.auth.signInWithPassword(creds);
           if (error) throw error;
           closeAuthModal();
           showNotice("Đăng nhập thành công!");
         }
       } catch (err) {
-        errBox.textContent = err?.message || "Không thể thực hiện. Vui lòng kiểm tra lại email/mật khẩu.";
+        errBox.textContent = err?.message || "Không thể thực hiện. Vui lòng kiểm tra lại thông tin đăng nhập.";
         errBox.classList.remove("hidden");
       } finally {
         submitBtn.disabled = false;
@@ -1063,12 +1273,17 @@
       try {
         const { data: metaRows } = await sbClient
           .from("market_meta")
-          .select("session_date")
+          .select("session_date, early_open_access")
           .order("session_date", { ascending: false })
           .limit(1);
 
-        if (metaRows && metaRows[0]?.session_date) {
-          state.sessionDate = formatDisplayDate(metaRows[0].session_date);
+        if (metaRows && metaRows[0]) {
+          if (metaRows[0].session_date) {
+            state.sessionDate = formatDisplayDate(metaRows[0].session_date);
+          }
+          if (typeof metaRows[0].early_open_access === "boolean") {
+            EARLY_OPEN_ACCESS = metaRows[0].early_open_access;
+          }
         }
 
         const { data: items, error } = await sbClient
@@ -1076,7 +1291,10 @@
           .select("*")
           .eq("is_active", true);
 
-        if (error || !items) return;
+        if (error || !items) {
+          renderAll();
+          return;
+        }
 
         const opps = [];
         const risks = [];
