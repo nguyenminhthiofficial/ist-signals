@@ -127,10 +127,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-[#0B0F17] text-slate-100 antialiased min-h-screen flex flex-col">
-  <!-- Thanh trạng thái phiên (cuộn bình thường trên mọi thiết bị) -->
+  <!-- Thanh trạng thái phiên -->
   <div class="bg-[#080B11] border-b border-[#1E293B] text-xs">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2 text-slate-400">
@@ -138,12 +138,17 @@
         <span>Dữ liệu cập nhật sau phiên • <strong id="sessionDateTop" class="text-slate-200">—</strong></span>
       </div>
       <div id="authStatusSlot" class="flex items-center gap-2 flex-wrap text-xs text-slate-300">
-        <span class="px-2.5 py-0.5 rounded-full bg-[#111827] border border-[#1E293B] text-slate-400">Khách vãng lai</span>
+        <button id="openLoginBtn" type="button" class="px-3 py-1 rounded-full bg-[#111827] hover:bg-[#1E293B] border border-[#1E293B] text-slate-200 font-semibold transition cursor-pointer">
+          Đăng nhập
+        </button>
+        <button id="openSignupBtn" type="button" class="px-3 py-1 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition cursor-pointer">
+          Đăng ký
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Phần logo & tiêu đề (cuộn bình thường trên mobile, chỉ thanh nav dính trên mobile) -->
+  <!-- Phần logo & tiêu đề -->
   <div class="bg-[#0B0F17] border-b border-[#1E293B] md:sticky md:top-0 md:z-30 md:bg-[#0B0F17]/95 md:backdrop-blur">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
       <div class="flex flex-row flex-wrap items-center justify-between gap-2.5">
@@ -165,7 +170,7 @@
         </div>
       </div>
 
-      <!-- Thanh 8 chuyên mục: dính trên cùng khi cuộn trên điện thoại -->
+      <!-- Thanh 8 chuyên mục -->
       <div class="mt-3 pt-2.5 border-t border-[#1E293B] sticky top-0 z-30 bg-[#0B0F17]/95 backdrop-blur md:static md:bg-transparent md:backdrop-blur-none">
         <nav aria-label="Điều hướng 8 chuyên mục" class="flex items-center gap-1.5 overflow-x-auto pb-1">
           <button type="button" data-tab="sec1" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">1. Tìm kiếm cơ hội</button>
@@ -223,24 +228,59 @@
     <div id="mainWorkspace"></div>
   </main>
 
+  <!-- Hộp thoại Đăng nhập / Đăng ký -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#111827] border border-[#1E293B] p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="authModalTitle" class="text-lg font-bold text-white">Đăng nhập tài khoản</h3>
+        <button id="closeAuthModalBtn" type="button" class="text-slate-400 hover:text-white text-sm px-2 py-1 cursor-pointer">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#0B0F17] border border-[#1E293B]">
+        <button id="switchToLoginBtn" type="button" class="py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white cursor-pointer">Đăng nhập</button>
+        <button id="switchToSignupBtn" type="button" class="py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white cursor-pointer">Đăng ký mới</button>
+      </div>
+
+      <form id="authForm" class="space-y-4">
+        <div id="authFullNameWrap" class="hidden">
+          <label for="authFullName" class="block text-xs font-semibold text-slate-300 mb-1">Họ tên hiển thị</label>
+          <input id="authFullName" type="text" placeholder="VD: Nguyễn Văn A" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="authEmail" class="block text-xs font-semibold text-slate-300 mb-1">Email *</label>
+          <input id="authEmail" type="email" required placeholder="ban@email.com" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="authPassword" class="block text-xs font-semibold text-slate-300 mb-1">Mật khẩu * (tối thiểu 6 ký tự)</label>
+          <input id="authPassword" type="password" required minlength="6" placeholder="••••••••" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <p id="authErrorMsg" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></p>
+        <button id="authSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition cursor-pointer">
+          Đăng nhập
+        </button>
+      </form>
+    </div>
+  </div>
+
   <footer class="bg-[#080B11] border-t border-[#1E293B] mt-12">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 text-xs text-slate-400 space-y-2.5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 text-xs text-slate-400">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <p class="leading-relaxed max-w-4xl">
           <strong class="text-slate-200">Lưu ý:</strong> Đầu tư chứng khoán có rủi ro, thông tin mang tính tham khảo, không phải lời khuyên đầu tư mua/bán.
         </p>
         <span class="text-slate-400 font-medium shrink-0">IST • Tín hiệu thị trường</span>
       </div>
-      
+    </div>
   </footer>
 
   <div id="toastNotice" aria-live="polite" class="hidden fixed bottom-5 right-5 z-50 rounded-xl bg-[#111827] border border-slate-600 px-4 py-3 text-xs text-slate-100 shadow-2xl max-w-sm"></div>
 
   <script>
-    // Dữ liệu công khai mức cơ bản phục vụ giai đoạn chưa nối backend (không chứa dữ liệu trả phí hay mã bị khóa)
     const state = {
       role: "guest", // "guest" | "free" | "paid" | "admin"
-      sessionDate: "04/12/2026", // Lấy từ nguồn dữ liệu/phiên, không ghi cứng trong HTML
+      userEmail: "",
+      authMode: "login", // "login" | "signup"
+      sessionDate: "04/12/2026",
       activeTab: "sec1",
       selectedScenario: "",
       filters: { search: "", liquidity: "ALL", valuation: "ALL" },
@@ -283,7 +323,78 @@
       box.textContent = msg;
       box.classList.remove("hidden");
       clearTimeout(window.__noticeTimer);
-      window.__noticeTimer = setTimeout(() => box.classList.add("hidden"), 2800);
+      window.__noticeTimer = setTimeout(() => box.classList.add("hidden"), 3500);
+    }
+
+    function renderAuthHeader() {
+      const slot = document.getElementById("authStatusSlot");
+      const badge = document.getElementById("roleBadge");
+      const roleLabels = {
+        guest: { text: "Khách vãng lai", cls: "bg-slate-800/80 text-slate-300 border-slate-700" },
+        free: { text: "Thành viên Miễn phí", cls: "bg-indigo-500/15 text-indigo-300 border-indigo-500/40" },
+        paid: { text: "Thành viên Trả phí", cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40" },
+        admin: { text: "Quản trị viên", cls: "bg-amber-500/15 text-amber-300 border-amber-500/40" }
+      };
+      const rInfo = roleLabels[state.role] || roleLabels.guest;
+      if (badge) {
+        badge.textContent = rInfo.text;
+        badge.className = `px-2.5 py-1 rounded-full text-xs font-bold border ${rInfo.cls}`;
+      }
+
+      if (!slot) return;
+      if (state.userEmail) {
+        slot.innerHTML = `
+          <span class="text-slate-300 font-medium">${escapeHtml(state.userEmail)}</span>
+          <button id="logoutBtn" type="button" class="px-3 py-1 rounded-full bg-[#111827] hover:bg-rose-500/20 border border-[#1E293B] hover:border-rose-500/40 text-slate-200 hover:text-rose-200 font-semibold transition cursor-pointer">
+            Đăng xuất
+          </button>
+        `;
+        document.getElementById("logoutBtn").addEventListener("click", handleLogout);
+      } else {
+        slot.innerHTML = `
+          <button id="openLoginBtn" type="button" class="px-3 py-1 rounded-full bg-[#111827] hover:bg-[#1E293B] border border-[#1E293B] text-slate-200 font-semibold transition cursor-pointer">
+            Đăng nhập
+          </button>
+          <button id="openSignupBtn" type="button" class="px-3 py-1 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition cursor-pointer">
+            Đăng ký
+          </button>
+        `;
+        document.getElementById("openLoginBtn").addEventListener("click", () => openAuthModal("login"));
+        document.getElementById("openSignupBtn").addEventListener("click", () => openAuthModal("signup"));
+      }
+    }
+
+    function openAuthModal(mode) {
+      state.authMode = mode || "login";
+      const modal = document.getElementById("authModal");
+      const title = document.getElementById("authModalTitle");
+      const submitBtn = document.getElementById("authSubmitBtn");
+      const nameWrap = document.getElementById("authFullNameWrap");
+      const loginTab = document.getElementById("switchToLoginBtn");
+      const signupTab = document.getElementById("switchToSignupBtn");
+      const errBox = document.getElementById("authErrorMsg");
+
+      errBox.classList.add("hidden");
+      errBox.textContent = "";
+
+      if (state.authMode === "signup") {
+        title.textContent = "Đăng ký tài khoản mới";
+        submitBtn.textContent = "Tạo tài khoản";
+        nameWrap.classList.remove("hidden");
+        signupTab.className = "py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white cursor-pointer";
+        loginTab.className = "py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white cursor-pointer";
+      } else {
+        title.textContent = "Đăng nhập tài khoản";
+        submitBtn.textContent = "Đăng nhập";
+        nameWrap.classList.add("hidden");
+        loginTab.className = "py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white cursor-pointer";
+        signupTab.className = "py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white cursor-pointer";
+      }
+      modal.classList.remove("hidden");
+    }
+
+    function closeAuthModal() {
+      document.getElementById("authModal").classList.add("hidden");
     }
 
     function renderSessionDates() {
@@ -366,7 +477,6 @@
       if (state.filters.valuation !== "ALL" && r.valuation !== state.filters.valuation) return false;
       const q = state.filters.search.trim().toLowerCase();
       if (!q) return true;
-      // Dòng khóa chỉ cho lọc theo thanh khoản, định giá và sàn (nếu khớp); tuyệt đối không lộ mã/trạng thái/ghi chú
       if (r.locked && !hasPaidAccess()) {
         return String(r.exchange || "").toLowerCase().includes(q);
       }
@@ -725,7 +835,6 @@
             <p class="text-xs text-slate-400 mt-0.5">So sánh gói truy cập và đặt lịch trao đổi theo nhu cầu danh mục của bạn.</p>
           </div>
 
-          <!-- Bảng so sánh gói Miễn phí & Trả phí (chỗ trống để bạn điền giá & quyền lợi) -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="p-5 rounded-2xl bg-[#0B0F17] border border-[#1E293B] space-y-3">
               <div class="flex items-center justify-between gap-2">
@@ -850,6 +959,7 @@
 
     function renderAll() {
       renderSessionDates();
+      renderAuthHeader();
       document.querySelectorAll(".nav-tab").forEach((btn) => {
         const active = btn.dataset.tab === state.activeTab;
         btn.className = active
@@ -869,56 +979,135 @@
     document.getElementById("liqSelect").addEventListener("change", (e) => { state.filters.liquidity = e.target.value; renderWorkspace(); });
     document.getElementById("valSelect").addEventListener("change", (e) => { state.filters.valuation = e.target.value; renderWorkspace(); });
     document.getElementById("resetFiltersBtn").addEventListener("click", resetFilters);
-const SUPABASE_URL = "https://qcysiyycrmwsxfztljdj.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_vlLbNTBR_IXLqEWJoLB6pw_4-ZgB0J2";
-const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
-async function loadMarketDataFromSupabase() {
-  try {
-    const { data: metaRows } = await sbClient
-      .from("market_meta")
-      .select("session_date")
-      .order("session_date", { ascending: false })
-      .limit(1);
+    document.getElementById("closeAuthModalBtn").addEventListener("click", closeAuthModal);
+    document.getElementById("switchToLoginBtn").addEventListener("click", () => openAuthModal("login"));
+    document.getElementById("switchToSignupBtn").addEventListener("click", () => openAuthModal("signup"));
 
-    if (metaRows && metaRows[0]?.session_date) {
-      state.sessionDate = formatDisplayDate(metaRows[0].session_date);
+    const SUPABASE_URL = "https://qcysiyycrmwsxfztljdj.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_vlLbNTBR_IXLqEWJoLB6pw_4-ZgB0J2";
+    const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+    async function syncUserSession(user) {
+      if (!user) {
+        state.userEmail = "";
+        state.role = "guest";
+        renderAll();
+        return;
+      }
+      state.userEmail = user.email || "";
+      state.role = "free";
+      try {
+        const { data: profile } = await sbClient
+          .from("user_profiles")
+          .select("role, tier")
+          .eq("id", user.id)
+          .maybeSingle();
+        const rawRole = (profile?.role || profile?.tier || "").toLowerCase();
+        if (rawRole === "paid" || rawRole === "admin") {
+          state.role = rawRole;
+        }
+      } catch (_) {}
+      renderAll();
     }
 
-    const { data: items, error } = await sbClient
-      .from("screener_items")
-      .select("*")
-      .eq("is_active", true);
-
-    if (error || !items) return;
-
-    const opps = [];
-    const risks = [];
-    for (const row of items) {
-      const mapped = {
-        symbol: row.symbol,
-        exchange: row.exchange,
-        status: row.status,
-        liquidity: row.liquidity,
-        limit: row.buy_limit ?? row.limit ?? "—",
-        valuation: row.valuation,
-        note: row.note ?? "",
-        noteTone: row.bucket === "opportunity" ? "positive" : "neutral",
-        locked: Boolean(row.is_locked ?? row.locked)
-      };
-      if (row.bucket === "opportunity") opps.push(mapped);
-      if (row.bucket === "risk") risks.push(mapped);
+    async function handleLogout() {
+      await sbClient.auth.signOut();
+      showNotice("Đã đăng xuất tài khoản.");
     }
 
-    if (opps.length) state.publicOpportunities = opps;
-    if (risks.length) state.publicRisks = risks;
-    renderAll();
-  } catch (err) {
-    console.error("Lỗi tải dữ liệu Supabase:", err);
-  }
-}
+    document.getElementById("authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const fullName = document.getElementById("authFullName").value.trim();
+      const errBox = document.getElementById("authErrorMsg");
+      const submitBtn = document.getElementById("authSubmitBtn");
 
-loadMarketDataFromSupabase();
+      errBox.classList.add("hidden");
+      submitBtn.disabled = true;
+
+      try {
+        if (state.authMode === "signup") {
+          const { data, error } = await sbClient.auth.signUp({
+            email,
+            password,
+            options: { data: { full_name: fullName } }
+          });
+          if (error) throw error;
+          closeAuthModal();
+          if (data?.session) {
+            showNotice("Đăng ký thành công! Bạn đã được đăng nhập.");
+          } else {
+            showNotice("Đăng ký thành công! Hãy kiểm tra email xác nhận (nếu hệ thống yêu cầu) rồi đăng nhập.");
+          }
+        } else {
+          const { error } = await sbClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          closeAuthModal();
+          showNotice("Đăng nhập thành công!");
+        }
+      } catch (err) {
+        errBox.textContent = err?.message || "Không thể thực hiện. Vui lòng kiểm tra lại email/mật khẩu.";
+        errBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    sbClient.auth.onAuthStateChange((_event, session) => {
+      syncUserSession(session?.user || null);
+    });
+
+    async function loadMarketDataFromSupabase() {
+      try {
+        const { data: metaRows } = await sbClient
+          .from("market_meta")
+          .select("session_date")
+          .order("session_date", { ascending: false })
+          .limit(1);
+
+        if (metaRows && metaRows[0]?.session_date) {
+          state.sessionDate = formatDisplayDate(metaRows[0].session_date);
+        }
+
+        const { data: items, error } = await sbClient
+          .from("screener_items")
+          .select("*")
+          .eq("is_active", true);
+
+        if (error || !items) return;
+
+        const opps = [];
+        const risks = [];
+        for (const row of items) {
+          const mapped = {
+            symbol: row.symbol,
+            exchange: row.exchange,
+            status: row.status,
+            liquidity: row.liquidity,
+            limit: row.buy_limit ?? row.limit ?? "—",
+            valuation: row.valuation,
+            note: row.note ?? "",
+            noteTone: row.bucket === "opportunity" ? "positive" : "neutral",
+            locked: Boolean(row.is_locked ?? row.locked)
+          };
+          if (row.bucket === "opportunity") opps.push(mapped);
+          if (row.bucket === "risk") risks.push(mapped);
+        }
+
+        if (opps.length) state.publicOpportunities = opps;
+        if (risks.length) state.publicRisks = risks;
+        renderAll();
+      } catch (err) {
+        console.error("Lỗi tải dữ liệu Supabase:", err);
+      }
+    }
+
+    sbClient.auth.getSession().then(({ data }) => {
+      syncUserSession(data?.session?.user || null);
+    });
+    loadMarketDataFromSupabase();
     renderAll();
   </script>
 </body>
