@@ -1,119 +1,176 @@
-// Tự động lọc cổ phiếu cuối phiên qua SSI FastConnect API v3 và đồng bộ lên Supabase (IST)
+#!/usr/bin/env node
+/**
+ * IST Daily Stock Screener — SSI FastConnect API v3 -> Supabase
+ * Chạy tự động sau phiên (20:00 T2-T6) hoặc chạy thủ công qua workflow_dispatch.
+ *
+ * Biến môi trường bắt buộc:
+ *   SSI_API_KEY, SSI_API_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+ */
+
 const SSI_BASE_URL = "https://api.ssi.com.vn";
-const SSI_API_KEY = process.env.SSI_API_KEY;
-const SSI_API_SECRET = process.env.SSI_API_SECRET;
-const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const {
+  SSI_API_KEY,
+  SSI_API_SECRET,
+  SUPABASE_URL,
+  SUPABASE_SERVICE_ROLE_KEY,
+} = process.env;
 
-// Ngưỡng lọc cơ bản (áp dụng khi API trả về đủ dữ liệu tài chính)
-const FUNDAMENTAL_RULES = {
-  maxPE: 10,
-  maxPB: 1.5,
-  minROE: 12,
-  minMarketCapBillion: 500, // tỷ VNĐ
-};
-
-// Phân loại 5 bậc thanh khoản (GTGD trung bình 10 phiên) & hạn mức mua
-function classifyLiquidity(avgValueVnd) {
-  const billion = avgValueVnd / 1e9;
-  if (billion >= 100) return { level: "Rất cao", limit: "Tối đa 30 tỷ" };
-  if (billion >= 20) return { level: "Cao", limit: "Tối đa 5 tỷ" };
-  if (billion >= 5) return { level: "Trung bình", limit: "Tối đa 1 tỷ" };
-  if (billion >= 1) return { level: "Yếu", limit: "Tối đa 200tr" };
-  return { level: "Rất yếu", limit: "0 đồng" };
+if (!SSI_API_KEY || !SSI_API_SECRET || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+  console.error("Thiếu biến môi trường bắt buộc (SSI_API_KEY, SSI_API_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).");
+  process.exit(1);
 }
 
-// Phân loại mức định giá dựa trên P/E và P/B
-function classifyValuation(pe, pb) {
-  if (!Number.isFinite(pe) || pe <= 0) return "Hợp lý";
-  if (pe < 7 && (!Number.isFinite(pb) || pb < 1.1)) return "Rất thấp";
-  if (pe < 10 && (!Number.isFinite(pb) || pb < 1.5)) return "Thấp";
-  if (pe <= 16) return "Hợp lý";
-  if (pe <= 25) return "Cao";
-  return "Rất cao";
+const BOARDS = ["HOSE", "HNX", "UPCOM"];
+const CONCURRENCY = 3;
+const BATCH_DELAY_MS = 350;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function formatDateSlash(date) {
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  return `${yyyy}/${mm}/${dd}`;
 }
 
-// Định dạng ngày DD/MM/YYYY theo giờ Việt Nam
-function getVietnamDateStr(daysOffset = 0) {
-  const now = new Date(Date.now() + 7 * 3600 * 1000 + daysOffset * 86400 * 1000);
-  const dd = String(now.getUTCDate()).padStart(2, "0");
-  const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
-  const yyyy = now.getUTCFullYear();
-  return `${dd}/${mm}/${yyyy}`;
+function toDisplayDate(rawDate) {
+  if (!rawDate) return formatDateSlash(new Date()).split("/").reverse().join("/");
+  const clean = String(rawDate).split(" ")[0].replace(/-/g, "/");
+  const parts = clean.split("/");
+  if (parts.length === 3 && parts[0].length === 4) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return clean;
 }
 
-// 1. Lấy Access Token từ SSI FastConnect API v3
+// 1. Lấy Bearer Access Token từ SSI FastConnect v3
 async function getSsiAccessToken() {
   const res = await fetch(`${SSI_BASE_URL}/api/v3/auth/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      consumerID: SSI_API_KEY,
-      consumerSecret: SSI_API_SECRET,
+      apiKey: SSI_API_KEY,
+      apiSecret: SSI_API_SECRET,
     }),
   });
 
   const text = await res.text();
   if (!res.ok) {
-    throw new Error(`Lỗi đăng nhập SSI (${res.status}): ${text}`);
+    throw new Error(`SSI Auth failed: ${res.status} ${text}`);
   }
 
   const json = JSON.parse(text);
-  const token = json?.data?.accessToken || json?.accessToken;
+  const token = json.accessToken || json.data?.accessToken;
   if (!token) {
     throw new Error(`Không tìm thấy accessToken trong phản hồi SSI: ${text}`);
   }
   return token;
 }
 
-// 2. Lấy danh sách cổ phiếu đang niêm yết theo từng sàn (HOSE, HNX, UPCOM)
-async function getSymbolsByExchange(token, exchange) {
-  const url = `${SSI_BASE_URL}/api/v3/data/securitiesByBoard?exchange=${exchange}`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
+// 2. Helper gọi GET Market Data v3 có xử lý Rate Limit (429) & 204 No Content
+async function ssiGet(endpoint, params, token, retries = 3) {
+  const url = new URL(`${SSI_BASE_URL}${endpoint}`);
+  Object.entries(params || {}).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== "") {
+      url.searchParams.set(k, String(v));
+    }
   });
-  if (!res.ok) {
-    console.warn(`Không lấy được danh sách sàn ${exchange}: HTTP ${res.status}`);
-    return [];
+
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    const res = await fetch(url.toString(), {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (res.status === 204) {
+      return { data: [] };
+    }
+
+    if (res.status === 429) {
+      const resetHeader = res.headers.get("X-RATELIMIT-RESET");
+      const waitMs = resetHeader ? Math.min(Number(resetHeader) || 2000, 10000) : 1500 * attempt;
+      await sleep(waitMs);
+      continue;
+    }
+
+    const text = await res.text();
+    if (!res.ok) {
+      throw new Error(`SSI GET ${endpoint} failed (${res.status}): ${text}`);
+    }
+
+    return text ? JSON.parse(text) : { data: [] };
   }
-  const json = await res.json();
-  const list = Array.isArray(json?.data) ? json.data : [];
+
+  throw new Error(`SSI GET ${endpoint} vượt quá số lần thử lại do Rate Limit.`);
+}
+
+// 3. Lấy danh sách cổ phiếu thường theo sàn (/api/v3/data/securitiesByBoard)
+async function fetchSymbolsByBoard(board, token) {
+  const payload = await ssiGet("/api/v3/data/securitiesByBoard", { board }, token);
+  const list = Array.isArray(payload) ? payload : payload.data || [];
+
+  // Chỉ lấy cổ phiếu niêm yết chuẩn 3 ký tự chữ cái (loại CW, ETF, trái phiếu)
   return list
+    .filter((item) => item?.symbol && /^[A-Z]{3}$/.test(String(item.symbol).trim()))
     .map((item) => ({
-      symbol: String(item.symbol || item.Symbol || "").trim().toUpperCase(),
-      exchange,
-      pe: Number(item.pe ?? item.PE),
-      pb: Number(item.pb ?? item.PB),
-      roe: Number(item.roe ?? item.ROE),
-      marketCap: Number(item.marketCap ?? item.MarketCap),
-    }))
-    .filter((item) => /^[A-Z0-9]{3}$/.test(item.symbol));
+      symbol: String(item.symbol).trim(),
+      board,
+      name: item.symboNameVi || item.symbolNameVi || item.symbolNameEn || item.symbol,
+      listedShares: Number(item.listedShares || 0),
+    }));
 }
 
-// 3. Lấy dữ liệu nến ngày (OHLCV) trong 90 ngày gần nhất
-async function getDailyOhlc(token, symbol) {
-  const fromDate = getVietnamDateStr(-110);
-  const toDate = getVietnamDateStr(0);
-  const url = `${SSI_BASE_URL}/api/v3/data/ohlc?symbol=${symbol}&resolution=1D&fromDate=${fromDate}&toDate=${toDate}`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) return [];
-  const json = await res.json();
-  const rows = Array.isArray(json?.data) ? json.data : [];
-  return rows
-    .map((r) => ({
-      open: Number(r.open ?? r.Open),
-      high: Number(r.high ?? r.High),
-      low: Number(r.low ?? r.Low),
-      close: Number(r.close ?? r.Close),
-      volume: Number(r.volume ?? r.Volume ?? 0),
-    }))
-    .filter((r) => Number.isFinite(r.close) && r.close > 0 && Number.isFinite(r.low));
+// 4. Lấy dữ liệu nến ngày 1D (/api/v3/data/ohlc)
+async function fetchDailyOhlc(symbol, fromDate, toDate, token) {
+  const payload = await ssiGet(
+    "/api/v3/data/ohlc",
+    {
+      symbol,
+      from: fromDate,
+      to: toDate,
+      timeFrame: "1d",
+      pageIndex: 1,
+      pageSize: 120,
+    },
+    token
+  );
+
+  const rows = Array.isArray(payload?.data) ? payload.data : [];
+  if (!rows.length) return [];
+
+  // SSI trả nến mới nhất trước -> sắp xếp lại từ cũ đến mới
+  const normalized = rows
+    .map((r) => {
+      const open = Number(r.open || 0);
+      const high = Number(r.high || 0);
+      const low = Number(r.low || 0);
+      const close = Number(r.close || 0);
+      const volume = Number(r.volume || 0);
+      const rawValue = Number(r.value || 0);
+      // Đơn vị close của SSI là nghìn đồng, volume là cổ phiếu, value là đồng
+      const valueVnd = rawValue > 0 ? rawValue : close * 1000 * volume;
+
+      return {
+        tradingDate: r.tradingDate,
+        open,
+        high,
+        low,
+        close,
+        volume,
+        valueVnd,
+      };
+    })
+    .filter((c) => c.close > 0 && c.high > 0 && c.low > 0);
+
+  normalized.sort((a, b) => String(a.tradingDate).localeCompare(String(b.tradingDate)));
+  return normalized;
 }
 
-// Tính chỉ báo RSI(14) chuẩn Wilder
-function calcRSI(closes, period = 14) {
+// 5. Tính RSI(14) chuẩn Wilder's Smoothing
+function calculateRSI(closes, period = 14) {
   const rsi = new Array(closes.length).fill(null);
   if (closes.length <= period) return rsi;
 
@@ -137,203 +194,207 @@ function calcRSI(closes, period = 14) {
     avgLoss = (avgLoss * (period - 1) + loss) / period;
     rsi[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
   }
+
   return rsi;
 }
 
-// Tính EMA
-function calcEMA(values, period) {
-  const k = 2 / (period + 1);
-  const ema = [values[0]];
-  for (let i = 1; i < values.length; i++) {
-    ema.push(values[i] * k + ema[i - 1] * (1 - k));
-  }
-  return ema;
-}
-
-// Tính MACD (12, 26, 9)
-function calcMACD(closes) {
-  const ema12 = calcEMA(closes, 12);
-  const ema26 = calcEMA(closes, 26);
-  const macdLine = closes.map((_, i) => ema12[i] - ema26[i]);
-  const signalLine = calcEMA(macdLine, 9);
-  const histogram = macdLine.map((v, i) => v - signalLine[i]);
-  return { macdLine, signalLine, histogram };
-}
-
-// Tính Bollinger Bands (20, 2)
-function calcBollinger(closes, period = 20, mult = 2) {
-  const n = closes.length;
-  if (n < period) return null;
-  const slice = closes.slice(n - period);
-  const mean = slice.reduce((a, b) => a + b, 0) / period;
-  const variance = slice.reduce((a, b) => a + (b - mean) ** 2, 0) / period;
-  const std = Math.sqrt(variance);
-  return { middle: mean, upper: mean + mult * std, lower: mean - mult * std };
-}
-
-// Tính Parabolic SAR (0.02, 0.02, 0.2)
-function calcPSAR(candles, step = 0.02, maxStep = 0.2) {
-  if (candles.length < 5) return null;
-  let isUp = candles[1].close >= candles[0].close;
-  let af = step;
-  let ep = isUp ? candles[1].high : candles[1].low;
-  let sar = isUp ? candles[0].low : candles[0].high;
-
-  for (let i = 2; i < candles.length; i++) {
-    sar = sar + af * (ep - sar);
-    if (isUp) {
-      if (candles[i].low < sar) {
-        isUp = false;
-        sar = ep;
-        ep = candles[i].low;
-        af = step;
-      } else if (candles[i].high > ep) {
-        ep = candles[i].high;
-        af = Math.min(af + step, maxStep);
-      }
-    } else {
-      if (candles[i].high > sar) {
-        isUp = true;
-        sar = ep;
-        ep = candles[i].high;
-        af = step;
-      } else if (candles[i].low < ep) {
-        ep = candles[i].low;
-        af = Math.min(af + step, maxStep);
-      }
-    }
-  }
-  return { sar, isBullish: isUp };
-}
-
-// Phân tích kỹ thuật & cơ bản cho từng cổ phiếu
-function analyzeStock(stock, candles) {
-  if (candles.length < 35) return null;
-
-  const closes = candles.map((c) => c.close);
-  const lows = candles.map((c) => c.low);
-  const highs = candles.map((c) => c.high);
+// 6. Phát hiện phân kỳ dương RSI (Mục 1 — Tìm kiếm cơ hội)
+// - Đáy giá sau < Đáy giá trước (ưu tiên lấy mức giá thấp nhất: low)
+// - Đáy RSI sau > Đáy RSI trước
+// - Khoảng cách giữa 2 đáy: 3 đến 45 phiên
+// - Đáy RSI 1 (đáy thấp nhất) < 30
+function detectBullishDivergence(candles, rsiValues) {
   const n = candles.length;
-  const lastIdx = n - 1;
+  if (n < 30) return null;
 
-  // Tính thanh khoản trung bình 10 phiên gần nhất
-  const recent10 = candles.slice(n - 10);
-  const avgTurnoverVnd =
-    recent10.reduce((sum, c) => sum + c.close * 1000 * c.volume, 0) / 10;
-  const liq = classifyLiquidity(avgTurnoverVnd);
-
-  // Bỏ qua cổ phiếu thanh khoản quá thấp (< 1 tỷ/phiên)
-  if (liq.level === "Rất yếu") return null;
-
-  // Kiểm tra bộ lọc cơ bản (nếu API có trả về số liệu)
-  if (Number.isFinite(stock.pe) && stock.pe > FUNDAMENTAL_RULES.maxPE) return null;
-  if (Number.isFinite(stock.pb) && stock.pb > FUNDAMENTAL_RULES.maxPB) return null;
-  if (Number.isFinite(stock.roe) && stock.roe > 0 && stock.roe < FUNDAMENTAL_RULES.minROE) {
-    return null;
-  }
-  if (
-    Number.isFinite(stock.marketCap) &&
-    stock.marketCap > 0 &&
-    stock.marketCap / 1e9 < FUNDAMENTAL_RULES.minMarketCapBillion
-  ) {
-    return null;
-  }
-
-  const rsi = calcRSI(closes, 14);
-  const { histogram } = calcMACD(closes);
-  const bb = calcBollinger(closes, 20, 2);
-  const psar = calcPSAR(candles, 0.02, 0.2);
-
-  // Tìm các đáy cục bộ theo giá thấp nhất (low) trong 30 phiên gần đây
-  const troughs = [];
-  for (let i = Math.max(15, n - 32); i <= lastIdx - 1; i++) {
-    if (lows[i] <= lows[i - 1] && lows[i] <= lows[i + 1] && rsi[i] !== null) {
-      troughs.push(i);
+  const swingLows = [];
+  for (let i = 15; i < n - 1; i++) {
+    if (rsiValues[i] === null) continue;
+    if (candles[i].low <= candles[i - 1].low && candles[i].low <= candles[i + 1].low) {
+      swingLows.push(i);
     }
   }
 
-  // Kiểm tra phân kỳ dương RSI(14): Đáy giá 2 < Đáy giá 1 (dùng low), Đáy RSI 1 < 30, Đáy RSI 2 > Đáy RSI 1
-  let hasBullishDiv = false;
-  if (troughs.length >= 2) {
-    const t2 = troughs[troughs.length - 1];
-    const t1 = troughs[troughs.length - 2];
-    if (
-      lastIdx - t2 <= 6 &&
-      t2 - t1 >= 4 &&
-      lows[t2] < lows[t1] &&
-      rsi[t1] < 30 &&
-      rsi[t2] > rsi[t1]
-    ) {
-      hasBullishDiv = true;
+  if (swingLows.length < 2) return null;
+
+  const idx2 = swingLows[swingLows.length - 1];
+  // Tín hiệu đáy 2 phải nằm trong 5 phiên gần nhất
+  if (n - 1 - idx2 > 5) return null;
+
+  const price2 = candles[idx2].low;
+  const rsi2 = rsiValues[idx2];
+
+  // Tìm đáy 1 thỏa khoảng cách 3..45 phiên, có Đáy RSI 1 < 30 (ưu tiên đáy RSI thấp nhất)
+  let bestIdx1 = null;
+  for (let k = swingLows.length - 2; k >= 0; k--) {
+    const idx1 = swingLows[k];
+    const distance = idx2 - idx1;
+    if (distance < 3) continue;
+    if (distance > 45) break;
+
+    const price1 = candles[idx1].low;
+    const rsi1 = rsiValues[idx1];
+
+    if (rsi1 < 30 && price2 < price1 && rsi2 > rsi1) {
+      if (bestIdx1 === null || rsi1 < rsiValues[bestIdx1]) {
+        bestIdx1 = idx1;
+      }
     }
   }
 
-  const macdImproving = histogram[lastIdx] > histogram[lastIdx - 1];
-  const volRatio =
-    candles[lastIdx].volume /
-    Math.max(1, recent10.reduce((s, c) => s + c.volume, 0) / 10);
+  if (bestIdx1 === null) return null;
 
-  if (hasBullishDiv && (macdImproving || psar?.isBullish)) {
-    const notes = ["Chạm hỗ trợ"];
-    if (volRatio >= 1.2) notes.push("Dòng tiền vào tốt");
-    else notes.push("Cần xác nhận thêm");
-    if (liq.level === "Yếu" || liq.level === "Trung bình") notes.push("Chia nhỏ lệnh");
-
-    return {
-      symbol: stock.symbol,
-      exchange: stock.exchange,
-      bucket: "opportunity",
-      liquidity: liq.level,
-      buy_limit: liq.limit,
-      valuation: classifyValuation(stock.pe, stock.pb),
-      note: notes,
-    };
-  }
-
-  // Kiểm tra cảnh báo rủi ro (RSI quá mua > 75 hoặc phân kỳ âm)
-  const peaks = [];
-  for (let i = Math.max(15, n - 30); i <= lastIdx - 1; i++) {
-    if (highs[i] >= highs[i - 1] && highs[i] >= highs[i + 1] && rsi[i] !== null) {
-      peaks.push(i);
-    }
-  }
-
-  let hasBearishDiv = false;
-  if (peaks.length >= 2) {
-    const p2 = peaks[peaks.length - 1];
-    const p1 = peaks[peaks.length - 2];
-    if (
-      lastIdx - p2 <= 5 &&
-      p2 - p1 >= 4 &&
-      highs[p2] > highs[p1] &&
-      rsi[p1] > 70 &&
-      rsi[p2] < rsi[p1]
-    ) {
-      hasBearishDiv = true;
-    }
-  }
-
-  if (hasBearishDiv || (rsi[lastIdx] > 76 && !macdImproving)) {
-    const notes = ["Động lượng hạ nhiệt"];
-    if (bb && closes[lastIdx] >= bb.upper * 0.99) notes.push("Gần kháng cự");
-    else notes.push("Theo dõi sát");
-
-    return {
-      symbol: stock.symbol,
-      exchange: stock.exchange,
-      bucket: "risk",
-      liquidity: liq.level,
-      buy_limit: liq.limit,
-      valuation: classifyValuation(stock.pe, stock.pb),
-      note: notes,
-    };
-  }
-
-  return null;
+  return {
+    distance: idx2 - bestIdx1,
+    price1: candles[bestIdx1].low,
+    price2,
+    rsi1: Number(rsiValues[bestIdx1].toFixed(2)),
+    rsi2: Number(rsi2.toFixed(2)),
+    date1: toDisplayDate(candles[bestIdx1].tradingDate),
+    date2: toDisplayDate(candles[idx2].tradingDate),
+  };
 }
 
-// 4. Đồng bộ kết quả lên Supabase (bảng screener_items và market_meta)
-async function syncToSupabase(results) {
+// 7. Phát hiện phân kỳ âm RSI (Mục 2 — Cảnh báo rủi ro)
+// - Đỉnh giá sau > Đỉnh giá trước (ưu tiên lấy mức giá cao nhất: high)
+// - Đỉnh RSI sau < Đỉnh RSI trước
+// - Khoảng cách giữa 2 đỉnh: 3 đến 45 phiên
+// - Đỉnh RSI 1 (đỉnh cao nhất) > 70
+function detectBearishDivergence(candles, rsiValues) {
+  const n = candles.length;
+  if (n < 30) return null;
+
+  const swingHighs = [];
+  for (let i = 15; i < n - 1; i++) {
+    if (rsiValues[i] === null) continue;
+    if (candles[i].high >= candles[i - 1].high && candles[i].high >= candles[i + 1].high) {
+      swingHighs.push(i);
+    }
+  }
+
+  if (swingHighs.length < 2) return null;
+
+  const idx2 = swingHighs[swingHighs.length - 1];
+  if (n - 1 - idx2 > 5) return null;
+
+  const price2 = candles[idx2].high;
+  const rsi2 = rsiValues[idx2];
+
+  let bestIdx1 = null;
+  for (let k = swingHighs.length - 2; k >= 0; k--) {
+    const idx1 = swingHighs[k];
+    const distance = idx2 - idx1;
+    if (distance < 3) continue;
+    if (distance > 45) break;
+
+    const price1 = candles[idx1].high;
+    const rsi1 = rsiValues[idx1];
+
+    if (rsi1 > 70 && price2 > price1 && rsi2 < rsi1) {
+      if (bestIdx1 === null || rsi1 > rsiValues[bestIdx1]) {
+        bestIdx1 = idx1;
+      }
+    }
+  }
+
+  if (bestIdx1 === null) return null;
+
+  return {
+    distance: idx2 - bestIdx1,
+    price1: candles[bestIdx1].high,
+    price2,
+    rsi1: Number(rsiValues[bestIdx1].toFixed(2)),
+    rsi2: Number(rsi2.toFixed(2)),
+    date1: toDisplayDate(candles[bestIdx1].tradingDate),
+    date2: toDisplayDate(candles[idx2].tradingDate),
+  };
+}
+
+// 8. Phân loại Thanh khoản (GTGDTB 10 phiên — Bảng 3.2)
+function classifyLiquidity(avg10dBillion) {
+  if (avg10dBillion < 1) {
+    return { label: "Rất yếu", maxBuy: "0 đồng", hideInSec1: true };
+  }
+  if (avg10dBillion < 5) {
+    return { label: "Yếu", maxBuy: "Tối đa 200tr", hideInSec1: false };
+  }
+  if (avg10dBillion < 20) {
+    return { label: "Trung bình", maxBuy: "Tối đa 1 tỷ", hideInSec1: false };
+  }
+  if (avg10dBillion < 100) {
+    return { label: "Cao", maxBuy: "Tối đa 5 tỷ", hideInSec1: false };
+  }
+  return { label: "Rất cao", maxBuy: "Tối đa 30 tỷ", hideInSec1: false };
+}
+
+// 9. Phân loại Định giá (Bảng 3.1 — chỉ gắn nhãn hiển thị, không loại mã)
+function classifyValuation(pe, pb) {
+  if (pe === null && pb === null) return "Hợp lý";
+  if ((pe !== null && pe < 7) || (pb !== null && pb < 1.0)) return "Rất thấp";
+  if ((pe !== null && pe < 10) || (pb !== null && pb < 1.5)) return "Thấp";
+  if ((pe !== null && pe <= 18) || (pb !== null && pb <= 2.5)) return "Hợp lý";
+  if (pe !== null && pe <= 25) return "Cao";
+  return "Rất cao";
+}
+
+// 10. Lấy thông tin VN-Index & ngày phiên mới nhất
+async function fetchMarketMeta(token, fromDate, toDate) {
+  let tradingDate = toDisplayDate(toDate);
+  let vnindex = 0;
+  let vnindexChange = 0;
+  let vnindexChangePercent = 0;
+  let liquidityText = "Đang cập nhật";
+
+  try {
+    const idxPayload = await ssiGet("/api/v3/data/indexSummary", { index: "VNINDEX" }, token);
+    const item = Array.isArray(idxPayload?.data) ? idxPayload.data[0] : idxPayload?.data || idxPayload;
+    if (item && Number(item.indexValue || item.close || 0) > 0) {
+      vnindex = Number(item.indexValue || item.close || 0);
+      vnindexChange = Number(item.indexChange || item.priceChange || 0);
+      vnindexChangePercent = Number(item.indexChangePercent || item.priceChangePercentage || 0);
+      if (item.tradingDate) tradingDate = toDisplayDate(item.tradingDate);
+      const totalVal = Number(item.totalTradeValue || item.totalMatchValue || 0);
+      if (totalVal > 0) {
+        liquidityText = `${(totalVal / 1e9).toLocaleString("vi-VN", { maximumFractionDigits: 0 })} tỷ`;
+      }
+    }
+  } catch (err) {
+    console.warn("Cảnh báo lấy indexSummary VNINDEX:", err.message);
+  }
+
+  // Fallback qua nến ngày VNINDEX để luôn lấy đúng ngày phiên gần nhất (kể cả khi chạy cuối tuần)
+  try {
+    const idxCandles = await fetchDailyOhlc("VNINDEX", fromDate, toDate, token);
+    if (idxCandles.length >= 2) {
+      const last = idxCandles[idxCandles.length - 1];
+      const prev = idxCandles[idxCandles.length - 2];
+      tradingDate = toDisplayDate(last.tradingDate);
+      if (!vnindex) {
+        vnindex = last.close;
+        vnindexChange = Number((last.close - prev.close).toFixed(2));
+        vnindexChangePercent = Number(((vnindexChange / prev.close) * 100).toFixed(2));
+      }
+      if (liquidityText === "Đang cập nhật" && last.valueVnd > 0) {
+        liquidityText = `${(last.valueVnd / 1e9).toLocaleString("vi-VN", { maximumFractionDigits: 0 })} tỷ`;
+      }
+    }
+  } catch (err) {
+    console.warn("Cảnh báo lấy OHLC VNINDEX:", err.message);
+  }
+
+  return {
+    id: 1,
+    trading_date: tradingDate,
+    vnindex,
+    vnindex_change: vnindexChange,
+    vnindex_change_percent: vnindexChangePercent,
+    liquidity: liquidityText,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+// 11. Ghi kết quả vào Supabase
+async function syncToSupabase(items, meta) {
   const headers = {
     apikey: SUPABASE_SERVICE_ROLE_KEY,
     Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
@@ -341,106 +402,182 @@ async function syncToSupabase(results) {
     Prefer: "return=minimal",
   };
 
-  // Đọc danh sách mã đang hiển thị trước đó để gắn nhãn "Mới xuất hiện" vs "Tiếp tục duy trì"
-  const oldRes = await fetch(
-    `${SUPABASE_URL}/rest/v1/screener_items?select=symbol,bucket&is_active=eq.true`,
-    { headers }
-  );
-  const oldRows = oldRes.ok ? await oldRes.json() : [];
-  const oldSet = new Set(oldRows.map((r) => `${r.bucket}:${r.symbol}`));
-
-  const payload = results.map((item) => {
-    const existed = oldSet.has(`${item.bucket}:${item.symbol}`);
-    let status = "";
-    if (item.bucket === "opportunity") {
-      status = existed ? "Tiếp tục duy trì" : "Mới xuất hiện";
-    } else {
-      status = existed ? "Đang trong nhịp điều chỉnh" : "Rủi ro mới xuất hiện";
-    }
-    return {
-      symbol: item.symbol,
-      exchange: item.exchange,
-      bucket: item.bucket,
-      status,
-      liquidity: item.liquidity,
-      valuation: item.valuation,
-      buy_limit: item.buy_limit,
-      note: item.note,
-      is_active: true,
-      is_locked: false,
-    };
-  });
-
-  // Xóa dữ liệu cũ đang active và chèn dữ liệu phiên mới
-  await fetch(`${SUPABASE_URL}/rest/v1/screener_items?is_active=eq.true`, {
+  // Xóa dữ liệu cũ của bảng tín hiệu ngày
+  const delRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items?id=not.is.null`, {
     method: "DELETE",
     headers,
   });
+  if (!delRes.ok) {
+    throw new Error(`Supabase DELETE screener_items failed: ${delRes.status} ${await delRes.text()}`);
+  }
 
-  if (payload.length > 0) {
-    const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items`, {
+  if (items.length > 0) {
+    const insRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items`, {
       method: "POST",
       headers,
-      body: JSON.stringify(payload),
+      body: JSON.stringify(items),
     });
-    if (!insertRes.ok) {
-      const errText = await insertRes.text();
-      throw new Error(`Lỗi ghi screener_items lên Supabase: ${errText}`);
+    if (!insRes.ok) {
+      throw new Error(`Supabase INSERT screener_items failed: ${insRes.status} ${await insRes.text()}`);
     }
   }
 
-  // Cập nhật ngày phiên giao dịch mới nhất vào market_meta
-  const sessionDate = getVietnamDateStr(0);
-  await fetch(`${SUPABASE_URL}/rest/v1/market_meta?id=not.is.null`, {
-    method: "PATCH",
-    headers,
-    body: JSON.stringify({ session_date: sessionDate }),
+  const metaRes = await fetch(`${SUPABASE_URL}/rest/v1/market_meta`, {
+    method: "POST",
+    headers: {
+      ...headers,
+      Prefer: "resolution=merge-duplicates,return=minimal",
+    },
+    body: JSON.stringify(meta),
   });
-
-  console.log(`Đã đồng bộ ${payload.length} mã lên Supabase cho phiên ${sessionDate}.`);
+  if (!metaRes.ok) {
+    throw new Error(`Supabase UPSERT market_meta failed: ${metaRes.status} ${await metaRes.text()}`);
+  }
 }
 
 async function main() {
-  if (!SSI_API_KEY || !SSI_API_SECRET || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-    throw new Error("Thiếu biến môi trường SSI hoặc Supabase trong GitHub Secrets.");
-  }
-
-  console.log("Đang kết nối SSI FastConnect API v3...");
+  console.log("=== BẮT ĐẦU BỘ LỌC TÍN HIỆU IST (SSI FASTCONNECT V3) ===");
   const token = await getSsiAccessToken();
-  console.log("Đăng nhập SSI thành công!");
+  console.log("Xác thực SSI FastConnect v3 thành công.");
 
-  const exchanges = ["HOSE", "HNX", "UPCOM"];
-  let allStocks = [];
-  for (const ex of exchanges) {
-    const list = await getSymbolsByExchange(token, ex);
-    console.log(`Sàn ${ex}: ${list.length} mã`);
-    allStocks = allStocks.concat(list);
+  const now = new Date();
+  const from = new Date(now);
+  from.setDate(from.getDate() - 150); // ~100 phiên giao dịch đủ tính RSI(14) + khoảng cách 45 phiên
+  const fromDate = formatDateSlash(from);
+  const toDate = formatDateSlash(now);
+
+  const meta = await fetchMarketMeta(token, fromDate, toDate);
+  console.log(`Phiên dữ liệu: ${meta.trading_date} | VNINDEX: ${meta.vnindex}`);
+
+  // Lấy toàn bộ danh sách cổ phiếu 3 sàn
+  const allStocks = [];
+  for (const board of BOARDS) {
+    const boardStocks = await fetchSymbolsByBoard(board, token);
+    console.log(`Sàn ${board}: ${boardStocks.length} cổ phiếu thường`);
+    allStocks.push(...boardStocks);
+    await sleep(200);
   }
 
-  const matched = [];
-  const batchSize = 15;
-  for (let i = 0; i < allStocks.length; i += batchSize) {
-    const batch = allStocks.slice(i, i + batchSize);
-    const batchResults = await Promise.all(
+  const results = [];
+  let scanned = 0;
+
+  // Quét theo batch nhỏ để đảm bảo tốc độ và tuân thủ Rate Limit SSI
+  for (let i = 0; i < allStocks.length; i += CONCURRENCY) {
+    const batch = allStocks.slice(i, i + CONCURRENCY);
+
+    const batchOutputs = await Promise.all(
       batch.map(async (stock) => {
         try {
-          const candles = await getDailyOhlc(token, stock.symbol);
-          return analyzeStock(stock, candles);
-        } catch {
-          return null;
+          const candles = await fetchDailyOhlc(stock.symbol, fromDate, toDate, token);
+          if (candles.length < 30) return [];
+
+          const latest = candles[candles.length - 1];
+          const prev = candles[candles.length - 2];
+
+          // Kiểm tra vốn hóa > 2.000 tỷ đồng (nếu API có trả listedShares)
+          const marketCapBillion =
+            stock.listedShares > 0
+              ? (stock.listedShares * latest.close * 1000) / 1e9
+              : null;
+
+          if (marketCapBillion !== null && marketCapBillion <= 2000) {
+            return [];
+          }
+
+          // Tính GTGDTB 10 phiên (tỷ đồng)
+          const last10 = candles.slice(-10);
+          const avg10dBillion =
+            last10.reduce((sum, c) => sum + c.valueVnd, 0) / last10.length / 1e9;
+          const liq = classifyLiquidity(avg10dBillion);
+
+          const closes = candles.map((c) => c.close);
+          const rsiValues = calculateRSI(closes, 14);
+          const latestRsi = rsiValues[rsiValues.length - 1];
+          const changePct = prev.close > 0 ? ((latest.close - prev.close) / prev.close) * 100 : 0;
+
+          const pe = null;
+          const pb = null;
+          const valuation = classifyValuation(pe, pb);
+
+          const matched = [];
+
+          // Mục 1: Tìm kiếm cơ hội (Phân kỳ dương RSI 14, Đáy RSI 1 < 30, ẩn thanh khoản Rất yếu)
+          const bull = detectBullishDivergence(candles, rsiValues);
+          if (bull && !liq.hideInSec1) {
+            matched.push({
+              section: "sec1",
+              symbol: stock.symbol,
+              board: stock.board,
+              company_name: stock.name,
+              price: latest.close,
+              change_percent: Number(changePct.toFixed(2)),
+              rsi: latestRsi !== null ? Number(latestRsi.toFixed(2)) : null,
+              signal_type: "Phân kỳ dương RSI (14)",
+              signal_detail: `Đáy giá ${bull.price1} (${bull.date1}) -> ${bull.price2} (${bull.date2}) | RSI ${bull.rsi1} -> ${bull.rsi2} (${bull.distance} phiên)`,
+              avg_vol_10d_billion: Number(avg10dBillion.toFixed(2)),
+              liquidity: liq.label,
+              max_buy_limit: liq.maxBuy,
+              pe,
+              pb,
+              valuation,
+              market_cap_billion: marketCapBillion !== null ? Number(marketCapBillion.toFixed(0)) : null,
+              trading_date: meta.trading_date,
+            });
+          }
+
+          // Mục 2: Cảnh báo rủi ro (Phân kỳ âm RSI 14, Đỉnh RSI 1 > 70)
+          const bear = detectBearishDivergence(candles, rsiValues);
+          if (bear) {
+            matched.push({
+              section: "sec2",
+              symbol: stock.symbol,
+              board: stock.board,
+              company_name: stock.name,
+              price: latest.close,
+              change_percent: Number(changePct.toFixed(2)),
+              rsi: latestRsi !== null ? Number(latestRsi.toFixed(2)) : null,
+              signal_type: "Phân kỳ âm RSI (14)",
+              signal_detail: `Đỉnh giá ${bear.price1} (${bear.date1}) -> ${bear.price2} (${bear.date2}) | RSI ${bear.rsi1} -> ${bear.rsi2} (${bear.distance} phiên)`,
+              avg_vol_10d_billion: Number(avg10dBillion.toFixed(2)),
+              liquidity: liq.label,
+              max_buy_limit: liq.maxBuy,
+              pe,
+              pb,
+              valuation,
+              market_cap_billion: marketCapBillion !== null ? Number(marketCapBillion.toFixed(0)) : null,
+              trading_date: meta.trading_date,
+            });
+          }
+
+          return matched;
+        } catch (err) {
+          console.warn(`Bỏ qua ${stock.symbol}: ${err.message}`);
+          return [];
         }
       })
     );
-    for (const r of batchResults) {
-      if (r) matched.push(r);
+
+    for (const arr of batchOutputs) {
+      if (arr.length > 0) results.push(...arr);
     }
+
+    scanned += batch.length;
+    if (scanned % 90 === 0 || scanned === allStocks.length) {
+      console.log(`Đã quét ${scanned}/${allStocks.length} mã | Tín hiệu đạt chuẩn: ${results.length}`);
+    }
+
+    await sleep(BATCH_DELAY_MS);
   }
 
-  console.log(`Tổng số mã đạt tiêu chí sau lọc: ${matched.length}`);
-  await syncToSupabase(matched);
+  const sec1Count = results.filter((r) => r.section === "sec1").length;
+  const sec2Count = results.filter((r) => r.section === "sec2").length;
+  console.log(`Tổng kết: Mục 1 (Cơ hội) = ${sec1Count} mã | Mục 2 (Cảnh báo rủi ro) = ${sec2Count} mã`);
+
+  await syncToSupabase(results, meta);
+  console.log("=== ĐỒNG BỘ SUPABASE THÀNH CÔNG ===");
 }
 
 main().catch((err) => {
-  console.error("LỖI CHẠY BỘ LỌC:", err.message);
+  console.error("LỖI NGHIÊM TRỌNG:", err);
   process.exit(1);
 });
