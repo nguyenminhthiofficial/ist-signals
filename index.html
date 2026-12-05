@@ -988,7 +988,34 @@
           </div>
 
           <form id="restructureForm" class="p-4 sm:p-5 rounded-2xl bg-[#0B0F17] border border-[#1E293B] space-y-4">
-            <div class="flex items-center justify-between">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pb-3 border-b border-[#1E293B]">
+              <div>
+                <label for="rContactName" class="block text-xs font-semibold text-slate-300 mb-1">Họ tên để liên hệ *</label>
+                <input id="rContactName" type="text" required placeholder="VD: Nguyễn Văn A" class="w-full rounded-lg border border-[#1E293B] bg-[#111827] px-3 py-2 text-base md:text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label for="rContactPhone" class="block text-xs font-semibold text-slate-300 mb-1">SĐT / Zalo nhận phản hồi *</label>
+                <input id="rContactPhone" type="tel" required placeholder="VD: 0912345678" class="w-full rounded-lg border border-[#1E293B] bg-[#111827] px-3 py-2 text-base md:text-xs text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label for="rContactEmail" class="block text-xs font-semibold text-slate-300 mb-1">Email nhận kết quả (tùy chọn)</label>
+                <input id="rContactEmail" type="email" placeholder="ban@email.com" class="w-full rounded-lg border border-[#1E293B] bg-[#111827] px-3 py-2 text-base md:text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label for="rHasMargin" class="block text-xs font-semibold text-slate-300 mb-1">Tình trạng margin</label>
+                <select id="rHasMargin" class="w-full rounded-lg border border-[#1E293B] bg-[#111827] px-3 py-2 text-base md:text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="Không dùng margin">Không dùng margin</option>
+                  <option value="Có dùng margin">Có dùng margin</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="rNote" class="block text-xs font-semibold text-slate-300 mb-1">Ghi chú thêm về tài khoản / kỳ vọng (tùy chọn)</label>
+              <input id="rNote" type="text" placeholder="VD: Đang kẹt hàng trung hạn, ưu tiên giữ vốn..." class="w-full rounded-lg border border-[#1E293B] bg-[#111827] px-3 py-2 text-base md:text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
               <h3 class="text-sm font-bold text-white">Danh sách mã nắm giữ</h3>
               <button id="addRestructureRowBtn" type="button" class="px-2.5 py-1 rounded-lg bg-[#1E293B] text-xs font-semibold text-slate-200 hover:text-white cursor-pointer">+ Thêm mã</button>
             </div>
@@ -1177,6 +1204,12 @@
       if (rForm) {
         rForm.addEventListener("submit", async (e) => {
           e.preventDefault();
+          const contactName = document.getElementById("rContactName")?.value.trim() || "";
+          const contactPhone = document.getElementById("rContactPhone")?.value.trim() || "";
+          const contactEmail = document.getElementById("rContactEmail")?.value.trim() || "";
+          const hasMargin = document.getElementById("rHasMargin")?.value || "Không dùng margin";
+          const note = document.getElementById("rNote")?.value.trim() || "";
+
           const validItems = state.restructureRows
             .map((r) => ({
               symbol: String(r.symbol || "").trim().toUpperCase(),
@@ -1199,6 +1232,11 @@
             .insert([{
               user_id: currentUser ? currentUser.id : null,
               user_email: currentUser ? (currentUser.email || currentUser.phone || null) : null,
+              contact_name: contactName || null,
+              contact_phone: contactPhone || null,
+              contact_email: contactEmail || (currentUser?.email || null),
+              has_margin: hasMargin,
+              note: note || null,
               items: validItems
             }]);
 
@@ -1207,7 +1245,7 @@
             return;
           }
 
-          showNotice("Đã ghi nhận danh mục. Kết quả cơ cấu dự kiến gửi sau 3 ngày làm việc.");
+          showNotice("Đã ghi nhận danh mục và thông tin liên hệ. Kết quả cơ cấu dự kiến gửi sau 3 ngày làm việc.");
         });
       }
 
