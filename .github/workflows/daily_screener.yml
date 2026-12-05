@@ -1,29 +1,31 @@
-name: IST Daily SSI Screener
+name: IST Daily Stock Screener
 
 on:
   schedule:
-    # 13:00 UTC = 20:00 giờ Việt Nam (UTC+7) hằng ngày
-    - cron: "0 13 * * *"
+    # 20:00 giờ Việt Nam (UTC+7) = 13:00 UTC, từ Thứ 2 đến Thứ 6
+    - cron: '0 13 * * 1-5'
   workflow_dispatch:
-    # Bấm Run workflow trên GitHub để chạy thủ công bất cứ lúc nào
+
+permissions:
+  contents: read
 
 jobs:
   run-screener:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: '20'
 
-      - name: Run SSI screener
+      - name: Run SSI Stock Screener
         env:
           SSI_API_KEY: ${{ secrets.SSI_API_KEY }}
           SSI_API_SECRET: ${{ secrets.SSI_API_SECRET }}
-          SSI_PRIVATE_KEY: ${{ secrets.SSI_PRIVATE_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node ssi-screener.js
