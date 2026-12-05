@@ -1,0 +1,29 @@
+name: IST Daily SSI Screener
+
+on:
+  schedule:
+    # 13:00 UTC = 20:00 giờ Việt Nam (UTC+7) hằng ngày
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+    # Bấm Run workflow trên GitHub để chạy thủ công bất cứ lúc nào
+
+jobs:
+  run-screener:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run SSI screener
+        env:
+          SSI_API_KEY: ${{ secrets.SSI_API_KEY }}
+          SSI_API_SECRET: ${{ secrets.SSI_API_SECRET }}
+          SSI_PRIVATE_KEY: ${{ secrets.SSI_PRIVATE_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node ssi-screener.js
