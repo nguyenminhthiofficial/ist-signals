@@ -1175,8 +1175,38 @@
 
       const rForm = document.getElementById("restructureForm");
       if (rForm) {
-        rForm.addEventListener("submit", (e) => {
+        rForm.addEventListener("submit", async (e) => {
           e.preventDefault();
+          const validItems = state.restructureRows
+            .map((r) => ({
+              symbol: String(r.symbol || "").trim().toUpperCase(),
+              buy_price: Number(r.buyPrice) || 0,
+              current_price: Number(r.currentPrice) || 0,
+              volume: Number(r.volume) || 0
+            }))
+            .filter((r) => r.symbol);
+
+          if (!validItems.length) {
+            showNotice("Vui lòng nhập ít nhất 1 mã cổ phiếu trước khi gửi.");
+            return;
+          }
+
+          const { data: sessionData } = await sbClient.auth.getSession();
+          const currentUser = sessionData?.session?.user || null;
+
+          const { error } = await sbClient
+            .from("portfolio_restructure_requests")
+            .insert([{
+              user_id: currentUser ? currentUser.id : null,
+              user_email: currentUser ? (currentUser.email || currentUser.phone || null) : null,
+              items: validItems
+            }]);
+
+          if (error) {
+            showNotice("Không thể gửi danh mục lúc này. Vui lòng thử lại.");
+            return;
+          }
+
           showNotice("Đã ghi nhận danh mục. Kết quả cơ cấu dự kiến gửi sau 3 ngày làm việc.");
         });
       }
