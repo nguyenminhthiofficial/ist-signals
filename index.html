@@ -187,8 +187,8 @@
     <section id="filterBar" class="surface-card rounded-2xl border p-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
         <div class="lg:col-span-4">
-          <label for="searchInput" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tìm mã / sàn / ghi chú</label>
-          <input id="searchInput" type="text" placeholder="VD: MBB, HOSE, HNX..." class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2 text-base md:text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <label for="searchInput" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tìm mã / sàn / ngày / ghi chú</label>
+          <input id="searchInput" type="text" placeholder="VD: MBB, HOSE, 04/12..." class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2 text-base md:text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <div id="liqFilterWrap" class="lg:col-span-3">
           <label for="liqSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Thanh khoản</label>
@@ -451,15 +451,15 @@
       proPlanPrice: "",
       filters: { search: "", liquidity: "ALL", valuation: "ALL" },
       publicOpportunities: [
-        { id: null, bucket: "opportunity", symbol: "MBB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: false, isHidden: false },
-        { id: null, bucket: "opportunity", symbol: "FPT", exchange: "HOSE", status: "Tiếp diễn", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false, isHidden: false },
-        { id: null, bucket: "opportunity", symbol: "ACB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: true, isHidden: false },
-        { id: null, bucket: "opportunity", symbol: "SSI", exchange: "HOSE", status: "Tiếp diễn", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true, isHidden: false }
+        { id: null, bucket: "opportunity", symbol: "MBB", exchange: "HOSE", status: "Mới xuất hiện", appearedDate: "04/12/2026", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: false, isHidden: false },
+        { id: null, bucket: "opportunity", symbol: "FPT", exchange: "HOSE", status: "Tiếp diễn", appearedDate: "02/12/2026", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false, isHidden: false },
+        { id: null, bucket: "opportunity", symbol: "ACB", exchange: "HOSE", status: "Mới xuất hiện", appearedDate: "04/12/2026", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: true, isHidden: false },
+        { id: null, bucket: "opportunity", symbol: "SSI", exchange: "HOSE", status: "Tiếp diễn", appearedDate: "01/12/2026", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true, isHidden: false }
       ],
       publicRisks: [
-        { id: null, bucket: "risk", symbol: "VHM", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false, isHidden: false },
-        { id: null, bucket: "risk", symbol: "NVL", exchange: "HOSE", status: "Tiếp diễn", liquidity: "Yếu", limit: "Tối đa 200tr", valuation: "Cao", advisorNotes: [], locked: false, isHidden: false },
-        { id: null, bucket: "risk", symbol: "DIG", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Trung bình", limit: "Tối đa 1 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true, isHidden: false }
+        { id: null, bucket: "risk", symbol: "VHM", exchange: "HOSE", status: "Mới xuất hiện", appearedDate: "04/12/2026", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false, isHidden: false },
+        { id: null, bucket: "risk", symbol: "NVL", exchange: "HOSE", status: "Tiếp diễn", appearedDate: "02/12/2026", liquidity: "Yếu", limit: "Tối đa 200tr", valuation: "Cao", advisorNotes: [], locked: false, isHidden: false },
+        { id: null, bucket: "risk", symbol: "DIG", exchange: "HOSE", status: "Mới xuất hiện", appearedDate: "04/12/2026", liquidity: "Trung bình", limit: "Tối đa 1 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true, isHidden: false }
       ],
       publicSignals: [],
       publicDerivativesLive: null,
@@ -840,6 +840,16 @@
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Ngày mua *</label>
+              <input id="aeEntryDate" type="date" required value="${todayIso}" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Ngày đóng lệnh *</label>
+              <input id="aeClosedDate" type="date" required value="${todayIso}" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
               <label class="block text-xs font-semibold text-slate-300 mb-1">Giá vào (đ) *</label>
               <input id="aeEntryPrice" type="number" step="any" required placeholder="VD: 22500" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-sm text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
@@ -851,19 +861,31 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-300 mb-1">Số ngày nắm giữ *</label>
-              <input id="aeHoldDays" type="number" min="1" required value="5" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-sm text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="aeHoldDays" type="number" min="1" required value="1" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-sm text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-300 mb-1">Ngày đóng lệnh *</label>
-              <input id="aeClosedDate" type="date" required value="${todayIso}" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Ghi chú</label>
+              <input id="aeNote" type="text" placeholder="VD: Vượt kháng cự" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Ghi chú</label>
-            <input id="aeNote" type="text" placeholder="VD: Vượt kháng cự" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
           ${footerButtons}
         `;
+
+        const syncHoldDays = () => {
+          const buyVal = document.getElementById("aeEntryDate")?.value;
+          const closeVal = document.getElementById("aeClosedDate")?.value;
+          const holdInput = document.getElementById("aeHoldDays");
+          if (buyVal && closeVal && holdInput) {
+            const d1 = new Date(buyVal + "T00:00:00");
+            const d2 = new Date(closeVal + "T00:00:00");
+            if (!Number.isNaN(d1.getTime()) && !Number.isNaN(d2.getTime()) && d2 >= d1) {
+              const diffDays = Math.max(1, Math.round((d2 - d1) / 86400000));
+              holdInput.value = String(diffDays);
+            }
+          }
+        };
+        document.getElementById("aeEntryDate")?.addEventListener("change", syncHoldDays);
+        document.getElementById("aeClosedDate")?.addEventListener("change", syncHoldDays);
       } else if (type === "edit-deriv-live") {
         const d = state.publicDerivativesLive || {};
         titleEl.textContent = "Cập nhật tín hiệu phái sinh trong phiên";
@@ -1026,13 +1048,16 @@
           closeAdminEditorModal();
           showNotice(`Đã thêm tín hiệu mã ${payload.symbol}.`);
         } else if (type === "add-history") {
+          const entryDateVal = document.getElementById("aeEntryDate").value || null;
+          const closedDateVal = document.getElementById("aeClosedDate").value;
           const payload = {
             symbol: document.getElementById("aeSymbol").value.trim().toUpperCase(),
             exchange: document.getElementById("aeExchange").value,
+            entry_date: entryDateVal,
             entry_price: Number(document.getElementById("aeEntryPrice").value),
             exit_price: Number(document.getElementById("aeExitPrice").value),
             hold_days: Number(document.getElementById("aeHoldDays").value) || 1,
-            closed_date: document.getElementById("aeClosedDate").value,
+            closed_date: closedDateVal,
             note: document.getElementById("aeNote").value.trim() || null
           };
           const { error } = await sbClient.from("trade_history").insert([payload]);
@@ -1211,13 +1236,26 @@
       `;
     }
 
-    function formatDisplayDate(rawDate) {
-      if (!rawDate) return state.sessionDate || "—";
-      const parts = String(rawDate).split("-");
-      if (parts.length === 3) {
-        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    function formatDisplayDate(rawDate, fallback = "") {
+      if (!rawDate) return fallback || state.sessionDate || "—";
+      const str = String(rawDate).trim();
+      const dateOnlyMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (dateOnlyMatch) {
+        return `${dateOnlyMatch[3]}/${dateOnlyMatch[2]}/${dateOnlyMatch[1]}`;
       }
-      return rawDate;
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
+        return str;
+      }
+      const dt = new Date(str);
+      if (!Number.isNaN(dt.getTime())) {
+        return new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Ho_Chi_Minh",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric"
+        }).format(dt);
+      }
+      return str;
     }
 
     function matchScreenerRow(r) {
@@ -1233,7 +1271,7 @@
         return String(r.exchange || "").toLowerCase().includes(q);
       }
       const notesStr = (r.advisorNotes || []).join(" ");
-      return `${r.symbol || ""} ${r.exchange || ""} ${r.status || ""} ${notesStr}`.toLowerCase().includes(q);
+      return `${r.symbol || ""} ${r.exchange || ""} ${r.status || ""} ${r.appearedDate || ""} ${notesStr}`.toLowerCase().includes(q);
     }
 
     function renderAdvisorNotesCell(r, bucket) {
@@ -1300,6 +1338,7 @@
               statusCls = "bg-sky-500/15 text-sky-300 border-sky-500/40";
             }
 
+            const appearedStr = r.appearedDate || state.sessionDate || "—";
             const rowCls = r.isHidden ? "surface-hover transition opacity-55 bg-[#080B11]/60" : "surface-hover transition";
             const hiddenBadgeHtml = r.isHidden
               ? `<span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40">Đang ẩn</span>`
@@ -1314,7 +1353,12 @@
                     ${hiddenBadgeHtml}
                   </span>
                 </td>
-                <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap align-middle"><span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${statusCls}">${escapeHtml(statusText)}</span></td>
+                <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap align-middle">
+                  <div class="inline-flex flex-col items-end md:items-start gap-1">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusCls}">${escapeHtml(statusText)}</span>
+                    <span class="text-[11px] font-mono-num text-slate-400">Từ ${escapeHtml(appearedStr)}</span>
+                  </div>
+                </td>
                 <td data-label="Thanh khoản" class="py-3.5 px-4 whitespace-nowrap align-middle">${liquidityMeter(r.liquidity)}</td>
                 <td data-label="${limitLabel}" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num font-semibold text-slate-200 align-middle">${escapeHtml(r.limit)}</td>
                 <td data-label="Định giá" class="py-3.5 px-4 whitespace-nowrap align-middle">${valuationBadge(r.valuation)}</td>
@@ -1421,23 +1465,24 @@
 
     function renderSection4() {
       const q = state.filters.search.trim().toLowerCase();
-      const rows = state.publicTradeHistory.filter((r) => !q || `${r.symbol} ${r.exchange} ${r.note || ""}`.toLowerCase().includes(q));
+      const rows = state.publicTradeHistory.filter((r) => !q || `${r.symbol} ${r.exchange} ${r.entryDate} ${r.date} ${r.note || ""}`.toLowerCase().includes(q));
       const total = rows.length;
       const wins = rows.filter((r) => r.win).length;
       const winRateText = total ? `${((wins / total) * 100).toFixed(1).replace(".", ",")}%` : "—";
       const totalDays = rows.reduce((sum, r) => sum + (Number(r.holdDays) || 0), 0);
       const avgDaysText = total ? `${Math.round(totalDays / total)} ngày` : "—";
-      const colSpan = isAdmin() ? 8 : 7;
+      const colSpan = isAdmin() ? 9 : 8;
 
       const body = rows.length
         ? rows.map((r) => `
           <tr class="surface-hover transition">
             <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span><span class="font-extrabold text-white">${escapeHtml(r.symbol)}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></span></td>
+            <td data-label="Ngày mua" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.entryDate)}</td>
             <td data-label="Giá vào" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.entry)}</td>
+            <td data-label="Ngày đóng" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.date)}</td>
             <td data-label="Giá đóng" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.exit)}</td>
             <td data-label="Hiệu suất (%)" class="py-3.5 px-4 whitespace-nowrap font-bold font-mono-num ${r.win ? "text-emerald-400" : "text-rose-400"}">${escapeHtml(r.pnl)}</td>
             <td data-label="Nắm giữ" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.days)}</td>
-            <td data-label="Ngày đóng" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-400">${escapeHtml(r.date)}</td>
             <td data-label="Ghi chú" class="py-3.5 px-4"><span class="px-2 py-0.5 rounded-md text-xs bg-slate-500/15 text-slate-300 border border-slate-500/40">${escapeHtml(r.note || "—")}</span></td>
             ${isAdmin() ? `<td data-label="Thao tác" class="py-3.5 px-4 whitespace-nowrap text-right"><button type="button" data-action="delete-history" data-id="${escapeHtml(r.id)}" data-symbol="${escapeHtml(r.symbol)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-semibold cursor-pointer">Xóa</button></td>` : ""}
           </tr>
@@ -1475,11 +1520,12 @@
               <thead>
                 <tr class="bg-[#0B0F17] border-b border-[#1E293B] text-xs font-bold uppercase tracking-wider text-slate-400">
                   <th class="py-3 px-4">Mã / Sàn</th>
+                  <th class="py-3 px-4">Ngày mua</th>
                   <th class="py-3 px-4">Giá vào</th>
+                  <th class="py-3 px-4">Ngày đóng</th>
                   <th class="py-3 px-4">Giá đóng</th>
                   <th class="py-3 px-4">Hiệu suất (%)</th>
                   <th class="py-3 px-4">Nắm giữ</th>
-                  <th class="py-3 px-4">Ngày đóng</th>
                   <th class="py-3 px-4">Ghi chú</th>
                   ${isAdmin() ? `<th class="py-3 px-4 text-right">Thao tác</th>` : ""}
                 </tr>
@@ -1493,7 +1539,7 @@
 
     function renderSection5() {
       const q = state.filters.search.trim().toLowerCase();
-      const histRows = state.publicDerivativesHistory.filter((h) => !q || `${h.contract} ${h.side} ${h.note || ""}`.toLowerCase().includes(q));
+      const histRows = state.publicDerivativesHistory.filter((h) => !q || `${h.contract} ${h.side} ${h.date} ${h.note || ""}`.toLowerCase().includes(q));
       const d = state.publicDerivativesLive;
       const colSpan = isAdmin() ? 8 : 7;
 
@@ -1965,7 +2011,7 @@
             label: "Đã có người đặt",
             nav: b.nav_size,
             need: b.need,
-            date: formatDisplayDate(b.booking_date),
+            date: formatDisplayDate(b.booking_date, "—"),
             slot: b.time_slot
           }));
           if (state.activeTab === "sec8") renderWorkspace();
@@ -1982,7 +2028,7 @@
               const displayName = b.full_name || "Khách hàng";
               const displayPhone = b.phone || "—";
               const displayEmail = b.email || "";
-              const dateStr = formatDisplayDate(b.booking_date);
+              const dateStr = formatDisplayDate(b.booking_date, "—");
               const slotStr = b.time_slot || "—";
               return `
                 <div class="p-3.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] space-y-1.5">
@@ -2517,17 +2563,19 @@
             const pct = entryNum > 0 ? ((exitNum - entryNum) / entryNum) * 100 : 0;
             const win = pct > 0;
             const sign = pct > 0 ? "+" : "";
+            const rawBuyDate = r.entry_date || r.buy_date || null;
             return {
               id: r.id,
               symbol: r.symbol,
               exchange: r.exchange || "HOSE",
+              entryDate: formatDisplayDate(rawBuyDate, "—"),
               entry: formatPriceNumber(entryNum),
               exit: formatPriceNumber(exitNum),
               pnl: `${sign}${pct.toFixed(2).replace(".", ",")}%`,
               win,
               holdDays: Number(r.hold_days) || 0,
               days: `${Number(r.hold_days) || 0} ngày`,
-              date: formatDisplayDate(r.closed_date),
+              date: formatDisplayDate(r.closed_date, "—"),
               note: r.note || ""
             };
           });
@@ -2552,7 +2600,7 @@
             const sign = pts > 0 ? "+" : "";
             return {
               id: r.id,
-              date: formatDisplayDate(r.trade_date),
+              date: formatDisplayDate(r.trade_date, "—"),
               contract: r.contract || "VN30F1M",
               side: r.side || "LONG",
               entry: formatDerivativesPoint(r.entry_point),
@@ -2617,12 +2665,14 @@
         const risks = [];
         for (const row of items) {
           const bucket = row.bucket === "risk" ? "risk" : "opportunity";
+          const rawAppeared = row.appeared_date || row.first_seen_date || row.signal_date || row.created_at || null;
           const mapped = {
             id: row.id ?? null,
             bucket,
             symbol: row.symbol,
             exchange: row.exchange,
             status: normalizeSignalStatus(row),
+            appearedDate: formatDisplayDate(rawAppeared, state.sessionDate),
             liquidity: row.liquidity,
             limit: row.limit_text ?? row.buy_limit ?? row.limit ?? "—",
             valuation: row.valuation || row.valuation_label || "Chưa có dữ liệu",
