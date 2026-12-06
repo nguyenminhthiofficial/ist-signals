@@ -320,13 +320,11 @@ function analyzeStock(stock, bars) {
 
   const latest = bars[bars.length - 1];
 
-  // Vốn hóa > 2.000 tỷ đồng (nếu API có trả listedShares)
   if (stock.listedShares > 0) {
     const marketCap = stock.listedShares * latest.close;
     if (marketCap <= 2_000_000_000_000) return [];
   }
 
-  // GTGDTB 10 phiên gần nhất
   const last10 = bars.slice(-10);
   const avgValue10 = last10.reduce((sum, b) => sum + b.value, 0) / last10.length;
   const liq = classifyLiquidity(avgValue10);
@@ -335,7 +333,6 @@ function analyzeStock(stock, bars) {
   const lastIdx = bars.length - 1;
   const signals = [];
 
-  // MỤC 1 — TÌM KIẾM CƠ HỘI: Phân kỳ dương RSI(14) 1D (Đáy RSI 1 < 30, ưu tiên giá thấp nhất low, cách 3-45 phiên)
   if (!liq.hiddenInOpp) {
     const lows = findPivotLows(bars, rsi, 2, 2);
     if (lows.length >= 2) {
@@ -361,7 +358,6 @@ function analyzeStock(stock, bars) {
               )} (${p2.date}) | Khoảng cách ${dist} phiên | Giá đóng cửa: ${(
                 latest.close / 1000
               ).toFixed(2)}k`,
-              active: true,
               locked: false,
             });
             break;
@@ -371,7 +367,6 @@ function analyzeStock(stock, bars) {
     }
   }
 
-  // MỤC 2 — CẢNH BÁO RỦI RO: Phân kỳ âm RSI(14) 1D (Đỉnh RSI 1 > 70, ưu tiên giá cao nhất high, cách 3-45 phiên)
   const highs = findPivotHighs(bars, rsi, 2, 2);
   if (highs.length >= 2) {
     const p2 = highs[highs.length - 1];
@@ -396,7 +391,6 @@ function analyzeStock(stock, bars) {
             )} (${p2.date}) | Khoảng cách ${dist} phiên | Giá đóng cửa: ${(
               latest.close / 1000
             ).toFixed(2)}k`,
-            active: true,
             locked: false,
           });
           break;
@@ -419,7 +413,6 @@ async function syncToSupabase(items, sessionDateDash) {
     Prefer: 'return=minimal',
   };
 
-  // Xóa các bản ghi cũ không bị khóa (locked = false)
   const delRes = await fetch(
     `${SUPABASE_URL}/rest/v1/screener_items?locked=eq.false`,
     {
@@ -432,7 +425,6 @@ async function syncToSupabase(items, sessionDateDash) {
     throw new Error(`Lỗi xóa dữ liệu cũ screener_items (HTTP ${delRes.status}): ${errText}`);
   }
 
-  // Chèn danh sách tín hiệu mới
   if (items.length > 0) {
     const insRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items`, {
       method: 'POST',
@@ -445,7 +437,6 @@ async function syncToSupabase(items, sessionDateDash) {
     }
   }
 
-  // Cập nhật ngày phiên giao dịch trên market_meta
   const metaRes = await fetch(`${SUPABASE_URL}/rest/v1/market_meta?id=not.is.null`, {
     method: 'PATCH',
     headers,
