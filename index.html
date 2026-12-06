@@ -417,19 +417,6 @@
         .filter((x) => ALL_ADVISOR_LABELS.includes(x));
     }
 
-    function extractTechNote(row) {
-      const explicit = row.technical_note || row.tech_note || row.signal_detail || "";
-      if (explicit) return String(explicit).trim();
-      const parts = [];
-      if (row.status && !["Mới xuất hiện", "Tiếp diễn"].includes(String(row.status).trim())) {
-        parts.push(String(row.status).trim());
-      }
-      if (row.note && isScannerTechString(row.note)) {
-        parts.push(String(row.note).trim());
-      }
-      return parts.join(" • ");
-    }
-
     function normalizeSignalStatus(row) {
       const raw = String(row.signal_status || row.appearance_status || row.status || "").trim();
       if (raw === "Mới xuất hiện" || raw === "Tiếp diễn") return raw;
@@ -451,15 +438,15 @@
       editingAdvisorTarget: null,
       filters: { search: "", liquidity: "ALL", valuation: "ALL" },
       publicOpportunities: [
-        { id: null, bucket: "opportunity", symbol: "MBB", exchange: "HOSE", status: "Mới xuất hiện", techNote: "Phân kỳ dương RSI(14) • Đáy RSI: 26,4 → 34,2 | 14 phiên", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: false },
-        { id: null, bucket: "opportunity", symbol: "FPT", exchange: "HOSE", status: "Tiếp diễn", techNote: "Phân kỳ dương RSI(14) • Đáy RSI: 22,1 → 31,5 | 18 phiên", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false },
-        { id: null, bucket: "opportunity", symbol: "ACB", exchange: "HOSE", status: "Mới xuất hiện", techNote: "Phân kỳ dương RSI(14) • Đáy RSI: 27,0 → 35,8 | 11 phiên", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: true },
-        { id: null, bucket: "opportunity", symbol: "SSI", exchange: "HOSE", status: "Tiếp diễn", techNote: "Phân kỳ dương RSI(14) • Đáy RSI: 24,5 → 33,0 | 21 phiên", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true }
+        { id: null, bucket: "opportunity", symbol: "MBB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: false },
+        { id: null, bucket: "opportunity", symbol: "FPT", exchange: "HOSE", status: "Tiếp diễn", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false },
+        { id: null, bucket: "opportunity", symbol: "ACB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: true },
+        { id: null, bucket: "opportunity", symbol: "SSI", exchange: "HOSE", status: "Tiếp diễn", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true }
       ],
       publicRisks: [
-        { id: null, bucket: "risk", symbol: "VHM", exchange: "HOSE", status: "Mới xuất hiện", techNote: "Phân kỳ âm RSI(14) • Đỉnh RSI: 76,2 → 68,4 | 12 phiên", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false },
-        { id: null, bucket: "risk", symbol: "NVL", exchange: "HOSE", status: "Tiếp diễn", techNote: "Phân kỳ âm RSI(14) • Đỉnh RSI: 74,0 → 65,1 | 19 phiên", liquidity: "Yếu", limit: "Tối đa 200tr", valuation: "Cao", advisorNotes: [], locked: false },
-        { id: null, bucket: "risk", symbol: "DIG", exchange: "HOSE", status: "Mới xuất hiện", techNote: "Phân kỳ âm RSI(14) • Đỉnh RSI: 78,5 → 69,0 | 15 phiên", liquidity: "Trung bình", limit: "Tối đa 1 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true }
+        { id: null, bucket: "risk", symbol: "VHM", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false },
+        { id: null, bucket: "risk", symbol: "NVL", exchange: "HOSE", status: "Tiếp diễn", liquidity: "Yếu", limit: "Tối đa 200tr", valuation: "Cao", advisorNotes: [], locked: false },
+        { id: null, bucket: "risk", symbol: "DIG", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Trung bình", limit: "Tối đa 1 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true }
       ],
       publicSignals: [
         { symbol: "MBB", exchange: "HOSE", action: "THEO DÕI MUA", entryZone: "24.200 – 24.600 đ", target: "26.800 đ", stopLoss: "23.300 đ", note: "Ưu tiên giải ngân từng phần khi giữ vững hỗ trợ" },
@@ -799,7 +786,7 @@
         return String(r.exchange || "").toLowerCase().includes(q);
       }
       const notesStr = (r.advisorNotes || []).join(" ");
-      return `${r.symbol || ""} ${r.exchange || ""} ${r.status || ""} ${r.techNote || ""} ${notesStr}`.toLowerCase().includes(q);
+      return `${r.symbol || ""} ${r.exchange || ""} ${r.status || ""} ${notesStr}`.toLowerCase().includes(q);
     }
 
     function renderAdvisorNotesCell(r, bucket) {
@@ -861,14 +848,11 @@
 
             return `
               <tr class="surface-hover transition">
-                <td data-label="Mã / Sàn" class="py-3.5 px-4 align-top">
-                  <div class="flex flex-col items-end md:items-start">
-                    <div class="whitespace-nowrap">
-                      <span class="font-extrabold ${symCls}">${escapeHtml(r.symbol || "—")}</span>
-                      <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span>
-                    </div>
-                    ${r.techNote ? `<div class="text-[11px] text-slate-400 mt-1 leading-snug whitespace-normal max-w-[270px]">${escapeHtml(r.techNote)}</div>` : ""}
-                  </div>
+                <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap align-middle">
+                  <span>
+                    <span class="font-extrabold ${symCls}">${escapeHtml(r.symbol || "—")}</span>
+                    <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span>
+                  </span>
                 </td>
                 <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap align-middle"><span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${statusCls}">${escapeHtml(statusText)}</span></td>
                 <td data-label="Thanh khoản" class="py-3.5 px-4 whitespace-nowrap align-middle">${liquidityMeter(r.liquidity)}</td>
@@ -1718,7 +1702,6 @@
             symbol: row.symbol,
             exchange: row.exchange,
             status: normalizeSignalStatus(row),
-            techNote: extractTechNote(row),
             liquidity: row.liquidity,
             limit: row.limit_text ?? row.buy_limit ?? row.limit ?? "—",
             valuation: row.valuation || row.valuation_label || "Chưa có dữ liệu",
