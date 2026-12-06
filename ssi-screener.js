@@ -2,14 +2,11 @@ const fs = require('fs');
 const path = require('path');
 
 // ==========================================
-// 1. ĐỌC CẤU HÌNH TỪ FILE .ENV (KHÔNG CẦN DOTENV)
+// 1. ĐỌC CẤU HÌNH (ƯU TIÊN GITHUB SECRETS / ENV, CÓ FILE .ENV THÌ ĐỌC THÊM)
 // ==========================================
-function loadEnv() {
+function loadEnvIfPresent() {
   const envPath = path.resolve(process.cwd(), '.env');
-  if (!fs.existsSync(envPath)) {
-    console.error('[Lỗi] Không tìm thấy file .env trong thư mục hiện tại.');
-    process.exit(1);
-  }
+  if (!fs.existsSync(envPath)) return;
   const content = fs.readFileSync(envPath, 'utf8');
   for (const line of content.split(/\r?\n/)) {
     const trimmed = line.trim();
@@ -27,25 +24,26 @@ function loadEnv() {
   }
 }
 
-loadEnv();
+loadEnvIfPresent();
 
 const SSI_BASE_URL = (process.env.SSI_API_URL || 'https://api.ssi.com.vn').replace(/\/+$/, '');
-const SSI_API_KEY = process.env.SSI_API_KEY || process.env.SSI_CONSUMER_ID || '';
-const SSI_API_SECRET = process.env.SSI_API_SECRET || process.env.SSI_CONSUMER_SECRET || '';
+const SSI_API_KEY = (process.env.SSI_API_KEY || process.env.SSI_CONSUMER_ID || '').trim();
+const SSI_API_SECRET = (process.env.SSI_API_SECRET || process.env.SSI_CONSUMER_SECRET || '').trim();
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-const SUPABASE_KEY =
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const SUPABASE_KEY = (
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
   process.env.SUPABASE_KEY ||
   process.env.SUPABASE_ANON_KEY ||
-  '';
+  ''
+).trim();
 
 if (!SSI_API_KEY || !SSI_API_SECRET) {
-  console.error('[Lỗi] Thiếu SSI_API_KEY hoặc SSI_API_SECRET trong file .env');
+  console.error('[Lỗi] Thiếu SSI_API_KEY hoặc SSI_API_SECRET trong GitHub Secrets.');
   process.exit(1);
 }
 if (!SUPABASE_URL || !SUPABASE_KEY) {
-  console.error('[Lỗi] Thiếu SUPABASE_URL hoặc SUPABASE_SERVICE_ROLE_KEY trong file .env');
+  console.error('[Lỗi] Thiếu SUPABASE_URL hoặc SUPABASE_SERVICE_ROLE_KEY trong GitHub Secrets.');
   process.exit(1);
 }
 
@@ -55,7 +53,6 @@ if (!SUPABASE_URL || !SUPABASE_KEY) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function getDateParts(daysAgo = 0) {
-  // Lấy giờ Việt Nam (UTC+7)
   const now = new Date(Date.now() + 7 * 3600 * 1000 - daysAgo * 86400 * 1000);
   const yyyy = now.getUTCFullYear();
   const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
@@ -107,7 +104,6 @@ async function fetchSecuritiesByBoard(board, token) {
   }
   const json = await res.json();
   const list = Array.isArray(json) ? json : Array.isArray(json.data) ? json.data : [];
-  // Lọc chỉ lấy cổ phiếu thường (mã 3 chữ cái, loại bỏ chứng quyền/trái phiếu/ETF nếu mã dài)
   return list
     .filter((item) => item && item.symbol && /^[A-Z]{3}$/.test(item.symbol.trim()))
     .map((item) => ({
@@ -117,7 +113,7 @@ async function fetchSecuritiesByBoard(board, token) {
     }));
 }
 
-// Các kiểu format query ngày mà SSI FastConnect v3 có thể yêu cầu tùy gateway
+// Tự động dò định dạng ngày chuẩn của SSI /api/v3/data/ohlc ngay ở mã đầu tiên
 const DATE_QUERY_CANDIDATES = [
   {
     name: 'YYYY/MM/DD (raw slash)',
@@ -172,7 +168,6 @@ async function fetchOhlcDaily(symbol, token) {
 
         if (!res.ok) {
           lastErrorMsg = `HTTP ${res.status}: ${text}`;
-          // Nếu lỗi 400213 (sai format ngày) và chưa khóa format, thử format tiếp theo
           if (res.status === 400 && text.includes('400213') && lockedCandidateIndex === null) {
             break;
           }
@@ -192,7 +187,6 @@ async function fetchOhlcDaily(symbol, token) {
           break;
         }
 
-        // Thành công -> khóa format ngày này cho toàn bộ các mã còn lại
         if (lockedCandidateIndex === null) {
           lockedCandidateIndex = idx;
           console.log(`    -> Đã xác nhận định dạng ngày OHLC hợp lệ: ${candidate.name}`);
@@ -201,7 +195,6 @@ async function fetchOhlcDaily(symbol, token) {
         const rawRows = Array.isArray(json.data) ? json.data : Array.isArray(json) ? json : [];
         if (rawRows.length === 0) return [];
 
-        // Chuẩn hóa và sắp xếp từ CŨ -> MỚI (ascending)
         const bars = rawRows
           .map((r) => {
             const closeRaw = Number(r.close ?? r.closePrice ?? 0);
@@ -211,7 +204,6 @@ async function fetchOhlcDaily(symbol, token) {
             const volume = Number(r.volume ?? r.totalMatch ?? 0);
             const valueRaw = Number(r.value ?? r.totalMatchValue ?? 0);
 
-            // SSI trả giá đơn vị nghìn đồng (vd 43.20 = 43,200đ), quy đổi ra VND chuẩn
             const multiplier = closeRaw > 0 && closeRaw < 1000 ? 1000 : 1;
             const closeVnd = closeRaw * multiplier;
             const valueVnd = valueRaw > 0 ? valueRaw : closeVnd * volume;
@@ -337,13 +329,13 @@ function analyzeStock(stock, bars) {
 
   const latest = bars[bars.length - 1];
 
-  // 1. Kiểm tra Vốn hóa > 2.000 tỷ đồng (nếu API có trả listedShares)
+  // Vốn hóa > 2.000 tỷ đồng (nếu API có trả listedShares)
   if (stock.listedShares > 0) {
     const marketCap = stock.listedShares * latest.close;
     if (marketCap <= 2_000_000_000_000) return [];
   }
 
-  // 2. Tính GTGDTB 10 phiên gần nhất
+  // GTGDTB 10 phiên gần nhất
   const last10 = bars.slice(-10);
   const avgValue10 = last10.reduce((sum, b) => sum + b.value, 0) / last10.length;
   const liq = classifyLiquidity(avgValue10);
@@ -352,14 +344,11 @@ function analyzeStock(stock, bars) {
   const lastIdx = bars.length - 1;
   const signals = [];
 
-  // 3. MỤC 1 — TÌM KIẾM CƠ HỘI: Phân kỳ dương RSI(14) 1D
-  // Quy tắc: Đáy giá sau < Đáy giá trước (ưu tiên giá thấp nhất low), Đáy RSI sau > Đáy RSI trước,
-  // Đáy RSI 1 (đáy thấp nhất) < 30, khoảng cách giữa 2 đáy từ 3 đến 45 phiên.
+  // MỤC 1 — TÌM KIẾM CƠ HỘI: Phân kỳ dương RSI(14) 1D (Đáy RSI 1 < 30, ưu tiên giá thấp nhất low, cách 3-45 phiên)
   if (!liq.hiddenInOpp) {
     const lows = findPivotLows(bars, rsi, 2, 2);
     if (lows.length >= 2) {
       const p2 = lows[lows.length - 1];
-      // Đáy 2 phải mới hình thành trong vòng 8 phiên gần nhất để tín hiệu còn hiệu lực
       if (lastIdx - p2.index <= 8) {
         for (let k = lows.length - 2; k >= 0; k--) {
           const p1 = lows[k];
@@ -391,9 +380,7 @@ function analyzeStock(stock, bars) {
     }
   }
 
-  // 4. MỤC 2 — CẢNH BÁO RỦI RO: Phân kỳ âm RSI(14) 1D
-  // Quy tắc: Đỉnh giá sau > Đỉnh giá trước (ưu tiên giá cao nhất high), Đỉnh RSI sau < Đỉnh RSI trước,
-  // Đỉnh RSI 1 (đỉnh cao nhất) > 70, khoảng cách 3 đến 45 phiên.
+  // MỤC 2 — CẢNH BÁO RỦI RO: Phân kỳ âm RSI(14) 1D (Đỉnh RSI 1 > 70, ưu tiên giá cao nhất high, cách 3-45 phiên)
   const highs = findPivotHighs(bars, rsi, 2, 2);
   if (highs.length >= 2) {
     const p2 = highs[highs.length - 1];
@@ -441,7 +428,6 @@ async function syncToSupabase(items, sessionDateDash) {
     Prefer: 'return=minimal',
   };
 
-  // Xóa các bản ghi cũ không bị khóa (is_locked = false)
   const delRes = await fetch(
     `${SUPABASE_URL}/rest/v1/screener_items?is_locked=eq.false`,
     {
@@ -454,7 +440,6 @@ async function syncToSupabase(items, sessionDateDash) {
     throw new Error(`Lỗi xóa dữ liệu cũ screener_items (HTTP ${delRes.status}): ${errText}`);
   }
 
-  // Chèn danh sách tín hiệu mới (nếu có)
   if (items.length > 0) {
     const insRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items`, {
       method: 'POST',
@@ -467,7 +452,6 @@ async function syncToSupabase(items, sessionDateDash) {
     }
   }
 
-  // Cập nhật ngày phiên giao dịch trên market_meta
   const metaRes = await fetch(`${SUPABASE_URL}/rest/v1/market_meta?id=not.is.null`, {
     method: 'PATCH',
     headers,
@@ -515,7 +499,6 @@ async function main() {
   let validOhlcCount = 0;
   let latestTradingDate = TO_DATE.dash;
 
-  // Chạy mã đầu tiên tuần tự để dò & khóa định dạng ngày chuẩn trước khi chạy batch song song
   const firstStock = stocks[0];
   const firstBars = await fetchOhlcDaily(firstStock.symbol, token);
   if (firstBars.length > 0) {
@@ -552,14 +535,13 @@ async function main() {
       );
     }
 
-    await sleep(150); // Giữ nhịp an toàn tránh chạm Rate Limit SSI
+    await sleep(150);
   }
 
   const oppCount = allSignals.filter((s) => s.bucket === 'opportunity').length;
   const riskCount = allSignals.filter((s) => s.bucket === 'risk').length;
   console.log(`Tổng kết: Mục 1 (Cơ hội) = ${oppCount} mã | Mục 2 (Cảnh báo rủi ro) = ${riskCount} mã`);
 
-  // Chốt chặn an toàn: Không xóa dữ liệu web nếu không lấy được nến từ SSI
   if (validOhlcCount === 0) {
     console.error(
       '[Dừng khẩn cấp] Không tải được dữ liệu nến từ SSI (0 mã hợp lệ). Giữ nguyên dữ liệu hiện tại trên web.'
