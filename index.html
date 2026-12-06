@@ -2105,10 +2105,11 @@
       try {
         const { data: profile } = await sbClient
           .from("user_profiles")
-          .select("role, tier")
-          .eq("id", user.id)
+          .select("role")
+          .or(`id.eq.${user.id},user_id.eq.${user.id}`)
+          .limit(1)
           .maybeSingle();
-        const rawRole = (profile?.role || profile?.tier || "").toLowerCase();
+        const rawRole = (profile?.role || "").toLowerCase();
         if (rawRole === "paid" || rawRole === "admin") {
           state.role = rawRole;
         }
