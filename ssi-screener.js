@@ -426,10 +426,15 @@ async function syncToSupabase(items, sessionDateDash) {
   }
 
   if (items.length > 0) {
+    const payload = items.map((item) => ({
+      ...item,
+      session_date: sessionDateDash,
+    }));
+
     const insRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items`, {
       method: 'POST',
       headers,
-      body: JSON.stringify(items),
+      body: JSON.stringify(payload),
     });
     if (!insRes.ok) {
       const errText = await insRes.text();
