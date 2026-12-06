@@ -63,7 +63,7 @@ function getDateParts(daysAgo = 0) {
   };
 }
 
-const FROM_DATE = getDateParts(120); // ~120 ngày lịch (~80 phiên giao dịch 1D)
+const FROM_DATE = getDateParts(120);
 const TO_DATE = getDateParts(0);
 
 async function getSsiAccessToken() {
@@ -113,23 +113,14 @@ async function fetchSecuritiesByBoard(board, token) {
     }));
 }
 
-// Tự động dò định dạng ngày chuẩn của SSI /api/v3/data/ohlc ngay ở mã đầu tiên
 const DATE_QUERY_CANDIDATES = [
-  {
-    name: 'YYYY/MM/DD (raw slash)',
-    build: () => `from=${FROM_DATE.slash}&to=${TO_DATE.slash}`,
-  },
   {
     name: 'YYYY/MM/DD HH:mm:ss',
     build: () => `from=${FROM_DATE.slash}%2000:00:00&to=${TO_DATE.slash}%2023:59:59`,
   },
   {
-    name: 'YYYY-MM-DD',
-    build: () => `from=${FROM_DATE.dash}&to=${TO_DATE.dash}`,
-  },
-  {
-    name: 'YYYY-MM-DD HH:mm:ss',
-    build: () => `from=${FROM_DATE.dash}%2000:00:00&to=${TO_DATE.dash}%2023:59:59`,
+    name: 'YYYY/MM/DD (raw slash)',
+    build: () => `from=${FROM_DATE.slash}&to=${TO_DATE.slash}`,
   },
 ];
 
@@ -370,8 +361,8 @@ function analyzeStock(stock, bars) {
               )} (${p2.date}) | Khoảng cách ${dist} phiên | Giá đóng cửa: ${(
                 latest.close / 1000
               ).toFixed(2)}k`,
-              is_active: true,
-              is_locked: false,
+              active: true,
+              locked: false,
             });
             break;
           }
@@ -405,8 +396,8 @@ function analyzeStock(stock, bars) {
             )} (${p2.date}) | Khoảng cách ${dist} phiên | Giá đóng cửa: ${(
               latest.close / 1000
             ).toFixed(2)}k`,
-            is_active: true,
-            is_locked: false,
+            active: true,
+            locked: false,
           });
           break;
         }
@@ -428,8 +419,9 @@ async function syncToSupabase(items, sessionDateDash) {
     Prefer: 'return=minimal',
   };
 
+  // Xóa các bản ghi cũ không bị khóa (locked = false)
   const delRes = await fetch(
-    `${SUPABASE_URL}/rest/v1/screener_items?is_locked=eq.false`,
+    `${SUPABASE_URL}/rest/v1/screener_items?locked=eq.false`,
     {
       method: 'DELETE',
       headers,
@@ -440,6 +432,7 @@ async function syncToSupabase(items, sessionDateDash) {
     throw new Error(`Lỗi xóa dữ liệu cũ screener_items (HTTP ${delRes.status}): ${errText}`);
   }
 
+  // Chèn danh sách tín hiệu mới
   if (items.length > 0) {
     const insRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items`, {
       method: 'POST',
@@ -452,6 +445,7 @@ async function syncToSupabase(items, sessionDateDash) {
     }
   }
 
+  // Cập nhật ngày phiên giao dịch trên market_meta
   const metaRes = await fetch(`${SUPABASE_URL}/rest/v1/market_meta?id=not.is.null`, {
     method: 'PATCH',
     headers,
