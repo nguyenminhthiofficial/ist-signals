@@ -23,7 +23,7 @@ const BATCH_DELAY_MS = 300;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function formatDateSlash(date) {
+function formatSsiDate(date) {
   const yyyy = date.getUTCFullYear();
   const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
   const dd = String(date.getUTCDate()).padStart(2, "0");
@@ -49,31 +49,33 @@ function toDisplayDate(rawDate) {
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
 }
 
-// 1. Lấy Bearer Access Token từ SSI FastConnect v3
+// ============================================================================
+// GỌI SSI FASTCONNECT API v3 (AUTH + MARKET DATA)
+// ============================================================================
+
 async function getSsiAccessToken() {
   const res = await fetch(`${SSI_BASE_URL}/api/v3/auth/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      apiKey: SSI_API_KEY,
-      apiSecret: SSI_API_SECRET,
+      apiKey: (SSI_API_KEY || "").trim(),
+      apiSecret: (SSI_API_SECRET || "").trim(),
     }),
   });
 
   const text = await res.text();
   if (!res.ok) {
-    throw new Error(`SSI Auth failed: ${res.status} ${text}`);
+    throw new Error(`SSI Auth failed (${res.status}): ${text}`);
   }
 
   const json = JSON.parse(text);
-  const token = json.accessToken || json.data?.accessToken;
+  const token = json?.accessToken || json?.data?.accessToken;
   if (!token) {
     throw new Error(`Không tìm thấy accessToken trong phản hồi SSI: ${text}`);
   }
   return token;
 }
 
-// 2. Helper gọi GET Market Data v3 có xử lý Rate Limit (429) & 204 No Content
 async function ssiGet(endpoint, params, token, retries = 3) {
   const url = new URL(`${SSI_BASE_URL}${endpoint}`);
   Object.entries(params || {}).forEach(([k, v]) => {
@@ -95,7 +97,9 @@ async function ssiGet(endpoint, params, token, retries = 3) {
 
     if (res.status === 429) {
       const resetHeader = res.headers.get("X-RATELIMIT-RESET");
-      const waitMs = resetHeader ? Math.min(Number(resetHeader) || 2000, 10000) : 1500 * attempt;
+      const waitMs = resetHeader
+        ? Math.min(Number(resetHeader) || 2000, 10000)
+        : 1500 * attempt;
       await sleep(waitMs);
       continue;
     }
@@ -111,21 +115,19 @@ async function ssiGet(endpoint, params, token, retries = 3) {
   throw new Error(`SSI GET ${endpoint} vượt quá số lần thử lại do Rate Limit.`);
 }
 
-// 3. Lấy danh sách cổ phiếu thường theo sàn (/api/v3/data/securitiesByBoard)
 async function fetchSymbolsByBoard(board, token) {
   const payload = await ssiGet("/api/v3/data/securitiesByBoard", { board }, token);
-  const list = Array.isArray(payload) ? payload : payload.data || [];
+  const list = Array.isArray(payload) ? payload : payload?.data || [];
 
   return list
     .filter((item) => item?.symbol && /^[A-Z]{3}$/.test(String(item.symbol).trim()))
     .map((item) => ({
-      symbol: String(item.symbol).trim(),
+      symbol: String(item.symbol).trim().toUpperCase(),
       board,
       listedShares: Number(item.listedShares || 0),
     }));
 }
 
-// 4. Lấy dữ liệu nến ngày 1D (/api/v3/data/ohlc)
 async function fetchDailyOhlc(symbol, fromDate, toDate, token) {
   const payload = await ssiGet(
     "/api/v3/data/ohlc",
@@ -135,7 +137,7 @@ async function fetchDailyOhlc(symbol, fromDate, toDate, token) {
       to: toDate,
       timeFrame: "1d",
       pageIndex: 1,
-      pageSize: 120,
+      pageSize: 150,
     },
     token
   );
@@ -169,7 +171,10 @@ async function fetchDailyOhlc(symbol, fromDate, toDate, token) {
   return normalized;
 }
 
-// 5. Tính RSI(14) chuẩn Wilder
+// ============================================================================
+// TÍNH RSI(14) & QUÉT PHÂN KỲ DƯƠNG / ÂM (KHUNG 1D)
+// ============================================================================
+
 function calculateRSI(closes, period = 14) {
   const rsi = new Array(closes.length).fill(null);
   if (closes.length <= period) return rsi;
@@ -198,7 +203,6 @@ function calculateRSI(closes, period = 14) {
   return rsi;
 }
 
-// 6. Mục 1 — Phân kỳ dương RSI (14) khung 1D (khoảng cách 3-45 phiên, Đáy RSI 1 < 30, ưu tiên giá thấp nhất)
 function detectBullishDivergence(candles, rsiValues) {
   const n = candles.length;
   if (n < 30) return null;
@@ -249,7 +253,6 @@ function detectBullishDivergence(candles, rsiValues) {
   };
 }
 
-// 7. Mục 2 — Phân kỳ âm RSI (14) khung 1D (khoảng cách 3-45 phiên, Đỉnh RSI 1 > 70, ưu tiên giá cao nhất)
 function detectBearishDivergence(candles, rsiValues) {
   const n = candles.length;
   if (n < 30) return null;
@@ -300,7 +303,6 @@ function detectBearishDivergence(candles, rsiValues) {
   };
 }
 
-// 8. Thang 5 mức Thanh khoản (GTGDTB 10 phiên) & Giới hạn mua tối đa
 function classifyLiquidity(avg10dBillion) {
   if (avg10dBillion < 1) {
     return { label: "Rất yếu", maxBuy: "0 đồng", hideInSec1: true };
@@ -317,7 +319,6 @@ function classifyLiquidity(avg10dBillion) {
   return { label: "Rất cao", maxBuy: "Tối đa 30 tỷ", hideInSec1: false };
 }
 
-// 9. Thang 5 mức Định giá (chỉ dùng gắn nhãn hiển thị sau lọc)
 function classifyValuation(pe, pb) {
   if (pe === null && pb === null) return "Hợp lý";
   if ((pe !== null && pe < 7) || (pb !== null && pb < 1.0)) return "Rất thấp";
@@ -327,7 +328,6 @@ function classifyValuation(pe, pb) {
   return "Rất cao";
 }
 
-// 10. Lấy ngày phiên giao dịch gần nhất từ nến VNINDEX
 async function fetchLatestSessionIsoDate(token, fromDate, toDate) {
   try {
     const idxCandles = await fetchDailyOhlc("VNINDEX", fromDate, toDate, token);
@@ -341,7 +341,10 @@ async function fetchLatestSessionIsoDate(token, fromDate, toDate) {
   return toIsoDate(null);
 }
 
-// 11. Đồng bộ kết quả lên Supabase (khớp đúng cấu trúc bảng screener_items & market_meta)
+// ============================================================================
+// ĐỒNG BỘ LÊN SUPABASE
+// ============================================================================
+
 async function syncToSupabase(results, sessionIsoDate) {
   const headers = {
     apikey: SUPABASE_SERVICE_ROLE_KEY,
@@ -350,7 +353,6 @@ async function syncToSupabase(results, sessionIsoDate) {
     Prefer: "return=minimal",
   };
 
-  // Đọc danh sách mã đang active để gắn trạng thái "Mới xuất hiện" vs "Tiếp tục duy trì"
   const oldRes = await fetch(
     `${SUPABASE_URL}/rest/v1/screener_items?select=symbol,bucket&is_active=eq.true`,
     { headers }
@@ -383,7 +385,6 @@ async function syncToSupabase(results, sessionIsoDate) {
     };
   });
 
-  // Xóa dữ liệu cũ đang active
   const delRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items?is_active=eq.true`, {
     method: "DELETE",
     headers,
@@ -392,7 +393,6 @@ async function syncToSupabase(results, sessionIsoDate) {
     throw new Error(`Lỗi xóa dữ liệu cũ screener_items: ${delRes.status} ${await delRes.text()}`);
   }
 
-  // Ghi danh sách mã mới
   if (payload.length > 0) {
     const insRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items`, {
       method: "POST",
@@ -404,7 +404,6 @@ async function syncToSupabase(results, sessionIsoDate) {
     }
   }
 
-  // Cập nhật ngày phiên giao dịch mới nhất vào market_meta
   const metaRes = await fetch(`${SUPABASE_URL}/rest/v1/market_meta?id=not.is.null`, {
     method: "PATCH",
     headers,
@@ -422,8 +421,8 @@ async function main() {
 
   const now = new Date(Date.now() + 7 * 3600 * 1000);
   const from = new Date(now.getTime() - 150 * 86400 * 1000);
-  const fromDate = formatDateSlash(from);
-  const toDate = formatDateSlash(now);
+  const fromDate = formatSsiDate(from);
+  const toDate = formatSsiDate(now);
 
   const sessionIsoDate = await fetchLatestSessionIsoDate(token, fromDate, toDate);
   console.log(`Ngày phiên dữ liệu: ${sessionIsoDate}`);
@@ -438,6 +437,8 @@ async function main() {
 
   const results = [];
   let scanned = 0;
+  let validOhlcCount = 0;
+  let errorCount = 0;
 
   for (let i = 0; i < allStocks.length; i += CONCURRENCY) {
     const batch = allStocks.slice(i, i + CONCURRENCY);
@@ -447,10 +448,9 @@ async function main() {
         try {
           const candles = await fetchDailyOhlc(stock.symbol, fromDate, toDate, token);
           if (candles.length < 30) return [];
+          validOhlcCount++;
 
           const latest = candles[candles.length - 1];
-
-          // Kiểm tra vốn hóa > 2.000 tỷ đồng (khi có dữ liệu SLCP niêm yết)
           const marketCapBillion =
             stock.listedShares > 0
               ? (stock.listedShares * latest.close * 1000) / 1e9
@@ -460,7 +460,6 @@ async function main() {
             return [];
           }
 
-          // Tính GTGDTB 10 phiên (tỷ đồng)
           const last10 = candles.slice(-10);
           const avg10dBillion =
             last10.reduce((sum, c) => sum + c.valueVnd, 0) / last10.length / 1e9;
@@ -472,7 +471,6 @@ async function main() {
 
           const matched = [];
 
-          // Mục 1: Tìm kiếm cơ hội (Phân kỳ dương RSI 14, Đáy RSI 1 < 30, ẩn thanh khoản Rất yếu)
           const bull = detectBullishDivergence(candles, rsiValues);
           if (bull && !liq.hideInSec1) {
             const notes = [
@@ -493,7 +491,6 @@ async function main() {
             });
           }
 
-          // Mục 2: Cảnh báo rủi ro (Phân kỳ âm RSI 14, Đỉnh RSI 1 > 70)
           const bear = detectBearishDivergence(candles, rsiValues);
           if (bear) {
             const notes = [
@@ -513,6 +510,7 @@ async function main() {
 
           return matched;
         } catch (err) {
+          errorCount++;
           console.warn(`Bỏ qua ${stock.symbol}: ${err.message}`);
           return [];
         }
@@ -529,6 +527,14 @@ async function main() {
     }
 
     await sleep(BATCH_DELAY_MS);
+  }
+
+  // Chặn ghi rỗng lên Supabase nếu không lấy được dữ liệu OHLC hoặc lỗi quá nửa số mã
+  const errorRatio = errorCount / Math.max(1, allStocks.length);
+  if (validOhlcCount === 0 || errorRatio > 0.5) {
+    throw new Error(
+      `Dữ liệu OHLC bất thường (hợp lệ: ${validOhlcCount}, lỗi: ${errorCount}/${allStocks.length}). Hủy đồng bộ Supabase để giữ dữ liệu an toàn.`
+    );
   }
 
   const oppCount = results.filter((r) => r.bucket === "opportunity").length;
