@@ -352,12 +352,11 @@ function analyzeStock(stock, bars) {
               status: 'Phân kỳ dương RSI(14)',
               liquidity: liq.label,
               valuation: 'Chưa có dữ liệu',
-              buy_limit: liq.buyLimit,
               note: `Đáy RSI 1: ${p1.rsi.toFixed(1)} (${p1.date}) -> Đáy RSI 2: ${p2.rsi.toFixed(
                 1
-              )} (${p2.date}) | Khoảng cách ${dist} phiên | Giá đóng cửa: ${(
+              )} (${p2.date}) | Khoảng cách ${dist} phiên | Giá: ${(
                 latest.close / 1000
-              ).toFixed(2)}k`,
+              ).toFixed(2)}k | Giới hạn: ${liq.buyLimit}`,
               locked: false,
             });
             break;
@@ -385,12 +384,11 @@ function analyzeStock(stock, bars) {
             status: 'Phân kỳ âm RSI(14)',
             liquidity: liq.label,
             valuation: 'Chưa có dữ liệu',
-            buy_limit: liq.buyLimit,
             note: `Đỉnh RSI 1: ${p1.rsi.toFixed(1)} (${p1.date}) -> Đỉnh RSI 2: ${p2.rsi.toFixed(
               1
-            )} (${p2.date}) | Khoảng cách ${dist} phiên | Giá đóng cửa: ${(
+            )} (${p2.date}) | Khoảng cách ${dist} phiên | Giá: ${(
               latest.close / 1000
-            ).toFixed(2)}k`,
+            ).toFixed(2)}k | Giới hạn: ${liq.buyLimit}`,
             locked: false,
           });
           break;
