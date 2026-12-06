@@ -451,15 +451,15 @@
       proPlanPrice: "",
       filters: { search: "", liquidity: "ALL", valuation: "ALL" },
       publicOpportunities: [
-        { id: null, bucket: "opportunity", symbol: "MBB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: false },
-        { id: null, bucket: "opportunity", symbol: "FPT", exchange: "HOSE", status: "Tiếp diễn", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false },
-        { id: null, bucket: "opportunity", symbol: "ACB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: true },
-        { id: null, bucket: "opportunity", symbol: "SSI", exchange: "HOSE", status: "Tiếp diễn", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true }
+        { id: null, bucket: "opportunity", symbol: "MBB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: false, isHidden: false },
+        { id: null, bucket: "opportunity", symbol: "FPT", exchange: "HOSE", status: "Tiếp diễn", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false, isHidden: false },
+        { id: null, bucket: "opportunity", symbol: "ACB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: true, isHidden: false },
+        { id: null, bucket: "opportunity", symbol: "SSI", exchange: "HOSE", status: "Tiếp diễn", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true, isHidden: false }
       ],
       publicRisks: [
-        { id: null, bucket: "risk", symbol: "VHM", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false },
-        { id: null, bucket: "risk", symbol: "NVL", exchange: "HOSE", status: "Tiếp diễn", liquidity: "Yếu", limit: "Tối đa 200tr", valuation: "Cao", advisorNotes: [], locked: false },
-        { id: null, bucket: "risk", symbol: "DIG", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Trung bình", limit: "Tối đa 1 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true }
+        { id: null, bucket: "risk", symbol: "VHM", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false, isHidden: false },
+        { id: null, bucket: "risk", symbol: "NVL", exchange: "HOSE", status: "Tiếp diễn", liquidity: "Yếu", limit: "Tối đa 200tr", valuation: "Cao", advisorNotes: [], locked: false, isHidden: false },
+        { id: null, bucket: "risk", symbol: "DIG", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Trung bình", limit: "Tối đa 1 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true, isHidden: false }
       ],
       publicSignals: [],
       publicDerivativesLive: null,
@@ -725,6 +725,38 @@
       } finally {
         saveBtn.disabled = false;
         saveBtn.textContent = "Lưu ghi chú";
+      }
+    }
+
+    async function toggleHideScreenerItem(bucket, symbol) {
+      if (!isAdmin()) return;
+      const list = bucket === "risk" ? state.publicRisks : state.publicOpportunities;
+      const row = list.find((item) => item.symbol === symbol);
+      if (!row) return;
+
+      const nextHidden = !row.isHidden;
+
+      try {
+        let query = sbClient.from("screener_items").update({ is_hidden: nextHidden });
+        if (row.id) {
+          query = query.eq("id", row.id);
+        } else {
+          query = query.eq("symbol", row.symbol).eq("bucket", bucket).eq("is_active", true);
+        }
+        const { error } = await query;
+        if (error) {
+          showNotice("Không thể cập nhật trạng thái ẩn: " + (error.message || "Lỗi quyền truy cập."));
+          return;
+        }
+        row.isHidden = nextHidden;
+        renderWorkspace();
+        showNotice(
+          nextHidden
+            ? `Đã ẩn mã ${row.symbol} khỏi danh sách hiển thị cho khách.`
+            : `Đã hiện lại mã ${row.symbol} cho tất cả người dùng.`
+        );
+      } catch (err) {
+        showNotice("Lỗi kết nối khi cập nhật trạng thái ẩn.");
       }
     }
 
@@ -1189,6 +1221,7 @@
     }
 
     function matchScreenerRow(r) {
+      if (r.isHidden && !isAdmin()) return false;
       const valNormalized = ["Rất thấp", "Thấp", "Hợp lý", "Cao", "Rất cao"].includes(r.valuation)
         ? r.valuation
         : "Chưa có dữ liệu";
@@ -1212,11 +1245,18 @@
 
       if (isAdmin()) {
         const btnText = notes.length ? "Sửa nhãn" : "+ Chọn nhãn";
+        const hideBtnText = r.isHidden ? "Hiện lại" : "Ẩn";
+        const hideBtnCls = r.isHidden
+          ? "px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold transition cursor-pointer"
+          : "px-2 py-0.5 rounded-md bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 text-xs font-semibold transition cursor-pointer";
         return `
           <div class="flex flex-wrap items-center justify-end md:justify-start gap-1.5">
             ${badgesHtml || `<span class="text-xs text-slate-400 mr-1">—</span>`}
             <button type="button" data-action="edit-advisor-labels" data-bucket="${escapeHtml(bucket)}" data-symbol="${escapeHtml(r.symbol)}" class="px-2 py-0.5 rounded-md bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold transition cursor-pointer">
               ${btnText}
+            </button>
+            <button type="button" data-action="toggle-hide-screener" data-bucket="${escapeHtml(bucket)}" data-symbol="${escapeHtml(r.symbol)}" class="${hideBtnCls}">
+              ${hideBtnText}
             </button>
           </div>
         `;
@@ -1260,12 +1300,18 @@
               statusCls = "bg-sky-500/15 text-sky-300 border-sky-500/40";
             }
 
+            const rowCls = r.isHidden ? "surface-hover transition opacity-55 bg-[#080B11]/60" : "surface-hover transition";
+            const hiddenBadgeHtml = r.isHidden
+              ? `<span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40">Đang ẩn</span>`
+              : "";
+
             return `
-              <tr class="surface-hover transition">
+              <tr class="${rowCls}">
                 <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap align-middle">
                   <span>
                     <span class="font-extrabold ${symCls}">${escapeHtml(r.symbol || "—")}</span>
                     <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span>
+                    ${hiddenBadgeHtml}
                   </span>
                 </td>
                 <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap align-middle"><span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${statusCls}">${escapeHtml(statusText)}</span></td>
@@ -2102,6 +2148,12 @@
         });
       });
 
+      workspace.querySelectorAll('[data-action="toggle-hide-screener"]').forEach((btn) => {
+        btn.addEventListener("click", () => {
+          toggleHideScreenerItem(btn.dataset.bucket, btn.dataset.symbol);
+        });
+      });
+
       workspace.querySelectorAll('[data-action="open-admin-modal"]').forEach((btn) => {
         btn.addEventListener("click", () => {
           openAdminEditorModal(btn.dataset.modalType, null);
@@ -2575,7 +2627,8 @@
             limit: row.limit_text ?? row.buy_limit ?? row.limit ?? "—",
             valuation: row.valuation || row.valuation_label || "Chưa có dữ liệu",
             advisorNotes: parseAdvisorNotes(row.advisor_note ?? row.note),
-            locked: Boolean(row.is_locked ?? row.locked)
+            locked: Boolean(row.is_locked ?? row.locked),
+            isHidden: Boolean(row.is_hidden)
           };
           if (bucket === "opportunity") opps.push(mapped);
           if (bucket === "risk") risks.push(mapped);
