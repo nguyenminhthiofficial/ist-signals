@@ -210,6 +210,7 @@
             <option value="Hợp lý">Hợp lý</option>
             <option value="Cao">Cao</option>
             <option value="Rất cao">Rất cao</option>
+            <option value="Chưa có dữ liệu">Chưa có dữ liệu</option>
           </select>
         </div>
         <div class="lg:col-span-2">
@@ -222,6 +223,35 @@
 
     <div id="mainWorkspace"></div>
   </main>
+
+  <!-- Modal chọn đa nhãn Ghi chú cố vấn dành cho Admin -->
+  <div id="advisorLabelModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xl rounded-2xl bg-[#111827] border border-[#1E293B] p-5 sm:p-6 space-y-4 shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-[#1E293B] pb-3 shrink-0">
+        <div>
+          <h3 id="advisorModalTitle" class="text-base sm:text-lg font-bold text-white">Ghi chú cố vấn</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Tick chọn một hoặc nhiều nhãn cùng lúc (không giới hạn số lượng).</p>
+        </div>
+        <button id="closeAdvisorModalBtn" type="button" class="text-slate-400 hover:text-white text-sm px-2 py-1 cursor-pointer">✕</button>
+      </div>
+
+      <div id="advisorLabelChecklist" class="space-y-4 overflow-y-auto pr-1 flex-1"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#1E293B] shrink-0">
+        <button id="clearAdvisorLabelsBtn" type="button" class="px-3 py-2 rounded-xl bg-[#0B0F17] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-semibold text-slate-300 cursor-pointer">
+          Bỏ chọn tất cả
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="cancelAdvisorModalBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#1E293B] hover:bg-slate-700 text-xs font-semibold text-slate-200 cursor-pointer">
+            Hủy
+          </button>
+          <button id="saveAdvisorLabelsBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white cursor-pointer">
+            Lưu ghi chú
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-2xl bg-[#111827] border border-[#1E293B] p-6 space-y-4 shadow-2xl">
@@ -307,6 +337,109 @@
   <script>
     let EARLY_OPEN_ACCESS = true;
 
+    const ADVISOR_LABEL_GROUPS = [
+      {
+        key: "positive",
+        title: "Nhóm Tích cực / Hành động thăm dò",
+        badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
+        dotClass: "bg-emerald-400",
+        labels: [
+          "Dòng tiền vào tốt",
+          "Tích lũy nền chặt",
+          "Chạm hỗ trợ cứng",
+          "Vượt kháng cự",
+          "Động lượng hồi phục"
+        ]
+      },
+      {
+        key: "neutral",
+        title: "Nhóm Trung tính / Kỷ luật đi vốn",
+        badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/40",
+        dotClass: "bg-sky-400",
+        labels: [
+          "Chia nhỏ lệnh",
+          "Chờ xác nhận khối lượng",
+          "Hạn chế mua đuổi",
+          "Ưu tiên vị thế sẵn có",
+          "Quan sát thêm phản ứng"
+        ]
+      },
+      {
+        key: "risk",
+        title: "Nhóm Thận trọng / Cảnh báo rủi ro",
+        badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/40",
+        dotClass: "bg-amber-400",
+        labels: [
+          "Động lượng hạ nhiệt",
+          "Áp lực bán vùng kháng cự",
+          "Biên độ biến động lớn",
+          "Canh hạ tỷ trọng",
+          "Thủng hỗ trợ"
+        ]
+      }
+    ];
+
+    const ALL_ADVISOR_LABELS = ADVISOR_LABEL_GROUPS.flatMap((g) => g.labels);
+
+    function getAdvisorLabelBadgeClass(label) {
+      for (const group of ADVISOR_LABEL_GROUPS) {
+        if (group.labels.includes(label)) {
+          return group.badgeClass;
+        }
+      }
+      return "bg-slate-500/15 text-slate-300 border-slate-500/40";
+    }
+
+    function isScannerTechString(text) {
+      const s = String(text || "").trim();
+      if (!s) return false;
+      return /^(Đáy RSI|Đỉnh RSI|Phân kỳ)/i.test(s) || /Khoảng cách\s+\d+\s+phiên/i.test(s);
+    }
+
+    function parseAdvisorNotes(rawNote) {
+      if (!rawNote) return [];
+      if (Array.isArray(rawNote)) {
+        return rawNote.map((x) => String(x || "").trim()).filter((x) => ALL_ADVISOR_LABELS.includes(x));
+      }
+      const str = String(rawNote).trim();
+      if (!str || isScannerTechString(str)) return [];
+      if (str.startsWith("[") && str.endsWith("]")) {
+        try {
+          const parsed = JSON.parse(str);
+          if (Array.isArray(parsed)) {
+            return parsed.map((x) => String(x || "").trim()).filter((x) => ALL_ADVISOR_LABELS.includes(x));
+          }
+        } catch (_) {}
+      }
+      return str
+        .split(/\s*[|,;]\s*/)
+        .map((x) => x.trim())
+        .filter((x) => ALL_ADVISOR_LABELS.includes(x));
+    }
+
+    function extractTechNote(row) {
+      const explicit = row.technical_note || row.tech_note || row.signal_detail || "";
+      if (explicit) return String(explicit).trim();
+      const parts = [];
+      if (row.status && !["Mới xuất hiện", "Tiếp diễn"].includes(String(row.status).trim())) {
+        parts.push(String(row.status).trim());
+      }
+      if (row.note && isScannerTechString(row.note)) {
+        parts.push(String(row.note).trim());
+      }
+      return parts.join(" • ");
+    }
+
+    function normalizeSignalStatus(row) {
+      const raw = String(row.signal_status || row.appearance_status || row.status || "").trim();
+      if (raw === "Mới xuất hiện" || raw === "Tiếp diễn") return raw;
+      if (/tiếp\s*diễn/i.test(raw)) return "Tiếp diễn";
+      if (typeof row.is_new === "boolean") {
+        return row.is_new ? "Mới xuất hiện" : "Tiếp diễn";
+      }
+      return "Mới xuất hiện";
+    }
+
     const state = {
       role: "guest",
       userLabel: "",
@@ -315,17 +448,18 @@
       sessionDate: "04/12/2026",
       activeTab: "sec1",
       selectedScenario: "",
+      editingAdvisorTarget: null,
       filters: { search: "", liquidity: "ALL", valuation: "ALL" },
       publicOpportunities: [
-        { symbol: "MBB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", note: "Dòng tiền vào tốt", noteTone: "positive", locked: false },
-        { symbol: "FPT", exchange: "HOSE", status: "Đang theo dõi", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", note: "Chia nhỏ lệnh", noteTone: "neutral", locked: false },
-        { symbol: "ACB", exchange: "HOSE", status: "Mới xuất hiện", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", note: "Tích lũy nền chặt", noteTone: "positive", locked: true },
-        { symbol: "SSI", exchange: "HOSE", status: "Đang theo dõi", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", note: "Chờ xác nhận khối lượng", noteTone: "neutral", locked: true }
+        { id: null, bucket: "opportunity", symbol: "MBB", exchange: "HOSE", status: "Mới xuất hiện", techNote: "Phân kỳ dương RSI(14) • Đáy RSI: 26,4 → 34,2 | 14 phiên", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: false },
+        { id: null, bucket: "opportunity", symbol: "FPT", exchange: "HOSE", status: "Tiếp diễn", techNote: "Phân kỳ dương RSI(14) • Đáy RSI: 22,1 → 31,5 | 18 phiên", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false },
+        { id: null, bucket: "opportunity", symbol: "ACB", exchange: "HOSE", status: "Mới xuất hiện", techNote: "Phân kỳ dương RSI(14) • Đáy RSI: 27,0 → 35,8 | 11 phiên", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: true },
+        { id: null, bucket: "opportunity", symbol: "SSI", exchange: "HOSE", status: "Tiếp diễn", techNote: "Phân kỳ dương RSI(14) • Đáy RSI: 24,5 → 33,0 | 21 phiên", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true }
       ],
       publicRisks: [
-        { symbol: "VHM", exchange: "HOSE", status: "Rủi ro mới xuất hiện", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", note: "Động lượng hạ nhiệt", locked: false },
-        { symbol: "NVL", exchange: "HOSE", status: "Đang trong nhịp điều chỉnh", liquidity: "Yếu", limit: "Tối đa 200tr", valuation: "Cao", note: "Biên độ lớn", locked: false },
-        { symbol: "DIG", exchange: "HOSE", status: "Rủi ro mới xuất hiện", liquidity: "Trung bình", limit: "Tối đa 1 tỷ", valuation: "Hợp lý", note: "Áp lực bán vùng kháng cự", locked: true }
+        { id: null, bucket: "risk", symbol: "VHM", exchange: "HOSE", status: "Mới xuất hiện", techNote: "Phân kỳ âm RSI(14) • Đỉnh RSI: 76,2 → 68,4 | 12 phiên", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false },
+        { id: null, bucket: "risk", symbol: "NVL", exchange: "HOSE", status: "Tiếp diễn", techNote: "Phân kỳ âm RSI(14) • Đỉnh RSI: 74,0 → 65,1 | 19 phiên", liquidity: "Yếu", limit: "Tối đa 200tr", valuation: "Cao", advisorNotes: [], locked: false },
+        { id: null, bucket: "risk", symbol: "DIG", exchange: "HOSE", status: "Mới xuất hiện", techNote: "Phân kỳ âm RSI(14) • Đỉnh RSI: 78,5 → 69,0 | 15 phiên", liquidity: "Trung bình", limit: "Tối đa 1 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true }
       ],
       publicSignals: [
         { symbol: "MBB", exchange: "HOSE", action: "THEO DÕI MUA", entryZone: "24.200 – 24.600 đ", target: "26.800 đ", stopLoss: "23.300 đ", note: "Ưu tiên giải ngân từng phần khi giữ vững hỗ trợ" },
@@ -359,6 +493,10 @@
     function hasPaidAccess() {
       if (EARLY_OPEN_ACCESS) return true;
       return state.role === "paid" || state.role === "admin";
+    }
+
+    function isAdmin() {
+      return state.role === "admin";
     }
 
     function normalizeVnPhone(raw) {
@@ -397,7 +535,7 @@
             guest: { text: "Khách vãng lai", cls: "bg-slate-800/80 text-slate-300 border-slate-700" },
             free: { text: "Thành viên Miễn phí", cls: "bg-indigo-500/15 text-indigo-300 border-indigo-500/40" },
             paid: { text: "Thành viên Trả phí", cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40" },
-            admin: { text: "Quản trị viên", cls: "bg-amber-500/15 text-amber-300 border-amber-500/40" }
+            admin: { text: "Quản trị viên (Admin)", cls: "bg-amber-500/15 text-amber-300 border-amber-500/40" }
           };
           const rInfo = roleLabels[state.role] || roleLabels.guest;
           badge.textContent = rInfo.text;
@@ -494,6 +632,93 @@
       document.getElementById("authModal").classList.add("hidden");
     }
 
+    function openAdvisorLabelModal(bucket, symbol) {
+      if (!isAdmin()) return;
+      const list = bucket === "risk" ? state.publicRisks : state.publicOpportunities;
+      const row = list.find((item) => item.symbol === symbol);
+      if (!row) return;
+
+      state.editingAdvisorTarget = { bucket, symbol };
+      const selectedSet = new Set(row.advisorNotes || []);
+
+      document.getElementById("advisorModalTitle").textContent = `Ghi chú cố vấn — ${row.symbol} (${row.exchange})`;
+
+      const checklistHtml = ADVISOR_LABEL_GROUPS.map((group) => {
+        const itemsHtml = group.labels.map((label) => {
+          const checked = selectedSet.has(label) ? "checked" : "";
+          return `
+            <label class="flex items-center gap-2.5 p-2 rounded-xl bg-[#0B0F17] hover:bg-[#172033] border border-[#1E293B] cursor-pointer transition">
+              <input type="checkbox" value="${escapeHtml(label)}" ${checked} class="advisor-label-checkbox w-4 h-4 rounded accent-indigo-500 cursor-pointer shrink-0" />
+              <span class="px-2 py-0.5 rounded-md text-xs font-semibold border ${group.badgeClass}">${escapeHtml(label)}</span>
+            </label>
+          `;
+        }).join("");
+
+        return `
+          <div class="space-y-2">
+            <div class="flex items-center gap-2 text-xs font-bold text-slate-300">
+              <span class="w-2 h-2 rounded-full ${group.dotClass}"></span>
+              <span>${escapeHtml(group.title)}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${itemsHtml}</div>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("advisorLabelChecklist").innerHTML = checklistHtml;
+      document.getElementById("advisorLabelModal").classList.remove("hidden");
+    }
+
+    function closeAdvisorLabelModal() {
+      state.editingAdvisorTarget = null;
+      document.getElementById("advisorLabelModal").classList.add("hidden");
+    }
+
+    async function saveAdvisorLabels() {
+      if (!isAdmin() || !state.editingAdvisorTarget) return;
+      const { bucket, symbol } = state.editingAdvisorTarget;
+      const list = bucket === "risk" ? state.publicRisks : state.publicOpportunities;
+      const row = list.find((item) => item.symbol === symbol);
+      if (!row) {
+        closeAdvisorLabelModal();
+        return;
+      }
+
+      const checkedValues = Array.from(
+        document.querySelectorAll("#advisorLabelChecklist .advisor-label-checkbox:checked")
+      ).map((el) => el.value);
+
+      const orderedLabels = ALL_ADVISOR_LABELS.filter((lbl) => checkedValues.includes(lbl));
+      const notePayload = orderedLabels.length ? orderedLabels.join(" | ") : null;
+
+      const saveBtn = document.getElementById("saveAdvisorLabelsBtn");
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Đang lưu...";
+
+      try {
+        let query = sbClient.from("screener_items").update({ note: notePayload });
+        if (row.id) {
+          query = query.eq("id", row.id);
+        } else {
+          query = query.eq("symbol", row.symbol).eq("bucket", bucket).eq("is_active", true);
+        }
+        const { error } = await query;
+        if (error) {
+          showNotice("Không thể lưu lên Supabase: " + (error.message || "Lỗi quyền truy cập."));
+          return;
+        }
+        row.advisorNotes = orderedLabels;
+        closeAdvisorLabelModal();
+        renderWorkspace();
+        showNotice(`Đã cập nhật ghi chú cố vấn cho mã ${row.symbol}.`);
+      } catch (err) {
+        showNotice("Lỗi kết nối khi lưu ghi chú cố vấn.");
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Lưu ghi chú";
+      }
+    }
+
     function renderSessionDates() {
       const topEl = document.getElementById("sessionDateTop");
       const badgeEl = document.getElementById("sessionDateBadge");
@@ -516,15 +741,18 @@
     }
 
     function valuationBadge(level) {
+      const validLevels = ["Rất thấp", "Thấp", "Hợp lý", "Cao", "Rất cao"];
+      const normalized = validLevels.includes(level) ? level : "Chưa có dữ liệu";
       const map = {
         "Rất thấp": "bg-emerald-500/25 text-emerald-200 border-emerald-400/60",
         "Thấp": "bg-emerald-500/10 text-emerald-300 border-emerald-500/30",
         "Hợp lý": "bg-slate-500/15 text-slate-300 border-slate-500/40",
         "Cao": "bg-orange-500/15 text-orange-300 border-orange-500/40",
-        "Rất cao": "bg-rose-500/25 text-rose-200 border-rose-400/60"
+        "Rất cao": "bg-rose-500/25 text-rose-200 border-rose-400/60",
+        "Chưa có dữ liệu": "bg-slate-800/70 text-slate-400 border-slate-700"
       };
-      const cls = map[level] || "bg-slate-500/15 text-slate-300 border-slate-500/40";
-      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}">${escapeHtml(level)}</span>`;
+      const cls = map[normalized];
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}">${escapeHtml(normalized)}</span>`;
     }
 
     function liquidityMeter(level) {
@@ -560,19 +788,51 @@
     }
 
     function matchScreenerRow(r) {
+      const valNormalized = ["Rất thấp", "Thấp", "Hợp lý", "Cao", "Rất cao"].includes(r.valuation)
+        ? r.valuation
+        : "Chưa có dữ liệu";
       if (state.filters.liquidity !== "ALL" && r.liquidity !== state.filters.liquidity) return false;
-      if (state.filters.valuation !== "ALL" && r.valuation !== state.filters.valuation) return false;
+      if (state.filters.valuation !== "ALL" && valNormalized !== state.filters.valuation) return false;
       const q = state.filters.search.trim().toLowerCase();
       if (!q) return true;
       if (r.locked && !hasPaidAccess()) {
         return String(r.exchange || "").toLowerCase().includes(q);
       }
-      return `${r.symbol || ""} ${r.exchange || ""} ${r.status || ""} ${r.note || ""}`.toLowerCase().includes(q);
+      const notesStr = (r.advisorNotes || []).join(" ");
+      return `${r.symbol || ""} ${r.exchange || ""} ${r.status || ""} ${r.techNote || ""} ${notesStr}`.toLowerCase().includes(q);
+    }
+
+    function renderAdvisorNotesCell(r, bucket) {
+      const notes = Array.isArray(r.advisorNotes) ? r.advisorNotes : [];
+      const badgesHtml = notes.map((lbl) => {
+        const cls = getAdvisorLabelBadgeClass(lbl);
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${cls}">${escapeHtml(lbl)}</span>`;
+      }).join("");
+
+      if (isAdmin()) {
+        const btnText = notes.length ? "Sửa nhãn" : "+ Chọn nhãn";
+        return `
+          <div class="flex flex-wrap items-center justify-end md:justify-start gap-1.5">
+            ${badgesHtml || `<span class="text-xs text-slate-400 mr-1">—</span>`}
+            <button type="button" data-action="edit-advisor-labels" data-bucket="${escapeHtml(bucket)}" data-symbol="${escapeHtml(r.symbol)}" class="px-2 py-0.5 rounded-md bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold transition cursor-pointer">
+              ${btnText}
+            </button>
+          </div>
+        `;
+      }
+
+      if (!notes.length) {
+        return `<span class="text-xs text-slate-400">—</span>`;
+      }
+
+      return `<div class="flex flex-wrap items-center justify-end md:justify-start gap-1.5">${badgesHtml}</div>`;
     }
 
     function renderScreenerSection(title, subtitle, rows, isRisk) {
       const filtered = rows.filter(matchScreenerRow);
       const limitLabel = isRisk ? "Mức giải ngân tối đa" : "Giới hạn mua";
+      const bucket = isRisk ? "risk" : "opportunity";
+
       const body = filtered.length
         ? filtered.map((r) => {
             if (r.locked && !hasPaidAccess()) {
@@ -587,31 +847,34 @@
                 </tr>
               `;
             }
+
             const symCls = isRisk ? "text-rose-300" : "text-white";
-            let statusCls = "bg-slate-500/15 text-slate-200 border-slate-500/40";
+            const statusText = r.status === "Tiếp diễn" ? "Tiếp diễn" : "Mới xuất hiện";
+            let statusCls = "bg-emerald-500/15 text-emerald-300 border-emerald-500/40";
             if (isRisk) {
-              statusCls = r.status === "Rủi ro mới xuất hiện"
+              statusCls = statusText === "Mới xuất hiện"
                 ? "bg-rose-500/25 text-rose-200 border-rose-400/50"
                 : "bg-amber-500/15 text-amber-300 border-amber-500/40";
-            } else if (r.status === "Mới xuất hiện") {
-              statusCls = "bg-emerald-500/15 text-emerald-300 border-emerald-500/40";
-            }
-
-            let noteCls = "bg-slate-500/15 text-slate-300 border-slate-500/40";
-            if (isRisk) {
-              noteCls = "bg-amber-500/15 text-amber-300 border-amber-500/35";
-            } else if (r.noteTone === "positive") {
-              noteCls = "bg-emerald-500/10 text-emerald-300 border-emerald-500/30";
+            } else if (statusText === "Tiếp diễn") {
+              statusCls = "bg-sky-500/15 text-sky-300 border-sky-500/40";
             }
 
             return `
               <tr class="surface-hover transition">
-                <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span><span class="font-extrabold ${symCls}">${escapeHtml(r.symbol || "—")}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></span></td>
-                <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${statusCls}">${escapeHtml(r.status || "Đang theo dõi")}</span></td>
-                <td data-label="Thanh khoản" class="py-3.5 px-4 whitespace-nowrap">${liquidityMeter(r.liquidity)}</td>
-                <td data-label="${limitLabel}" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num font-semibold text-slate-200">${escapeHtml(r.limit)}</td>
-                <td data-label="Định giá" class="py-3.5 px-4 whitespace-nowrap">${valuationBadge(r.valuation)}</td>
-                <td data-label="Ghi chú cố vấn" class="py-3.5 px-4">${r.note ? `<span class="px-2 py-0.5 rounded-md text-xs border ${noteCls}">${escapeHtml(r.note)}</span>` : `<span class="text-xs text-slate-400">—</span>`}</td>
+                <td data-label="Mã / Sàn" class="py-3.5 px-4 align-top">
+                  <div class="flex flex-col items-end md:items-start">
+                    <div class="whitespace-nowrap">
+                      <span class="font-extrabold ${symCls}">${escapeHtml(r.symbol || "—")}</span>
+                      <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span>
+                    </div>
+                    ${r.techNote ? `<div class="text-[11px] text-slate-400 mt-1 leading-snug whitespace-normal max-w-[270px]">${escapeHtml(r.techNote)}</div>` : ""}
+                  </div>
+                </td>
+                <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap align-middle"><span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${statusCls}">${escapeHtml(statusText)}</span></td>
+                <td data-label="Thanh khoản" class="py-3.5 px-4 whitespace-nowrap align-middle">${liquidityMeter(r.liquidity)}</td>
+                <td data-label="${limitLabel}" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num font-semibold text-slate-200 align-middle">${escapeHtml(r.limit)}</td>
+                <td data-label="Định giá" class="py-3.5 px-4 whitespace-nowrap align-middle">${valuationBadge(r.valuation)}</td>
+                <td data-label="Ghi chú cố vấn" class="py-3.5 px-4 align-middle">${renderAdvisorNotesCell(r, bucket)}</td>
               </tr>
             `;
           }).join("")
@@ -1152,7 +1415,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label for="bNeed" class="block text-xs font-semibold text-slate-300 mb-1">Nhu cầu tư vấn</label>
-                  <select id="bNeed" class="w-full rounded-xl border border-[#1E293B] bg-[#111827] px-3.5 py-2 text-base md:text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <select id="bNeed" class="w-full rounded-xl border border-[#1E293B] bg-[#111827] px-3 py-2 text-base md:text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     <option>Xây dựng chiến lược đầu tư</option><option>Cơ cấu tài khoản lỗ</option><option>Quản trị rủi ro danh mục</option>
                   </select>
                 </div>
@@ -1187,6 +1450,12 @@
       const workspace = document.getElementById("mainWorkspace");
       workspace.querySelectorAll('[data-action="go-tab"]').forEach((btn) => {
         btn.addEventListener("click", () => switchTab(btn.dataset.targetTab));
+      });
+
+      workspace.querySelectorAll('[data-action="edit-advisor-labels"]').forEach((btn) => {
+        btn.addEventListener("click", () => {
+          openAdvisorLabelModal(btn.dataset.bucket, btn.dataset.symbol);
+        });
       });
 
       workspace.querySelectorAll(".r-input").forEach((inp) => {
@@ -1295,6 +1564,15 @@
     document.getElementById("liqSelect").addEventListener("change", (e) => { state.filters.liquidity = e.target.value; renderWorkspace(); });
     document.getElementById("valSelect").addEventListener("change", (e) => { state.filters.valuation = e.target.value; renderWorkspace(); });
     document.getElementById("resetFiltersBtn").addEventListener("click", resetFilters);
+
+    document.getElementById("closeAdvisorModalBtn").addEventListener("click", closeAdvisorLabelModal);
+    document.getElementById("cancelAdvisorModalBtn").addEventListener("click", closeAdvisorLabelModal);
+    document.getElementById("clearAdvisorLabelsBtn").addEventListener("click", () => {
+      document.querySelectorAll("#advisorLabelChecklist .advisor-label-checkbox").forEach((cb) => {
+        cb.checked = false;
+      });
+    });
+    document.getElementById("saveAdvisorLabelsBtn").addEventListener("click", saveAdvisorLabels);
 
     document.getElementById("closeAuthModalBtn").addEventListener("click", closeAuthModal);
     document.getElementById("switchToLoginBtn").addEventListener("click", () => openAuthModal("login"));
@@ -1433,19 +1711,22 @@
         const opps = [];
         const risks = [];
         for (const row of items) {
+          const bucket = row.bucket === "risk" ? "risk" : "opportunity";
           const mapped = {
+            id: row.id ?? null,
+            bucket,
             symbol: row.symbol,
             exchange: row.exchange,
-            status: row.status,
+            status: normalizeSignalStatus(row),
+            techNote: extractTechNote(row),
             liquidity: row.liquidity,
             limit: row.limit_text ?? row.buy_limit ?? row.limit ?? "—",
-            valuation: row.valuation,
-            note: row.note ?? "",
-            noteTone: row.bucket === "opportunity" ? "positive" : "neutral",
+            valuation: row.valuation || row.valuation_label || "Chưa có dữ liệu",
+            advisorNotes: parseAdvisorNotes(row.advisor_note ?? row.note),
             locked: Boolean(row.is_locked ?? row.locked)
           };
-          if (row.bucket === "opportunity") opps.push(mapped);
-          if (row.bucket === "risk") risks.push(mapped);
+          if (bucket === "opportunity") opps.push(mapped);
+          if (bucket === "risk") risks.push(mapped);
         }
 
         if (opps.length) state.publicOpportunities = opps;
