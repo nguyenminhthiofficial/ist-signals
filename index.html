@@ -253,7 +253,7 @@
     </div>
   </div>
 
-  <!-- Modal 2: Form nhập liệu Admin đa năng (Mục 3, 4, 5, 6, 8) -->
+  <!-- Modal 2: Form nhập liệu Admin đa năng (Mục 3, 4, 5, 6, 8 & Ngày phiên) -->
   <div id="adminEditorModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-lg rounded-2xl bg-[#111827] border border-[#1E293B] p-5 sm:p-6 space-y-4 shadow-2xl max-h-[90vh] flex flex-col">
       <div class="flex items-center justify-between border-b border-[#1E293B] pb-3 shrink-0">
@@ -445,22 +445,14 @@
       authMode: "login",
       authMethod: "email",
       sessionDate: "04/12/2026",
+      sessionDateRaw: "2026-12-04",
       activeTab: "sec1",
       editingAdvisorTarget: null,
       adminEditorContext: null,
       proPlanPrice: "",
       filters: { search: "", liquidity: "ALL", valuation: "ALL" },
-      publicOpportunities: [
-        { id: null, bucket: "opportunity", symbol: "MBB", exchange: "HOSE", status: "Mới xuất hiện", appearedDate: "04/12/2026", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: false, isHidden: false },
-        { id: null, bucket: "opportunity", symbol: "FPT", exchange: "HOSE", status: "Tiếp diễn", appearedDate: "02/12/2026", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false, isHidden: false },
-        { id: null, bucket: "opportunity", symbol: "ACB", exchange: "HOSE", status: "Mới xuất hiện", appearedDate: "04/12/2026", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: true, isHidden: false },
-        { id: null, bucket: "opportunity", symbol: "SSI", exchange: "HOSE", status: "Tiếp diễn", appearedDate: "01/12/2026", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true, isHidden: false }
-      ],
-      publicRisks: [
-        { id: null, bucket: "risk", symbol: "VHM", exchange: "HOSE", status: "Mới xuất hiện", appearedDate: "04/12/2026", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false, isHidden: false },
-        { id: null, bucket: "risk", symbol: "NVL", exchange: "HOSE", status: "Tiếp diễn", appearedDate: "02/12/2026", liquidity: "Yếu", limit: "Tối đa 200tr", valuation: "Cao", advisorNotes: [], locked: false, isHidden: false },
-        { id: null, bucket: "risk", symbol: "DIG", exchange: "HOSE", status: "Mới xuất hiện", appearedDate: "04/12/2026", liquidity: "Trung bình", limit: "Tối đa 1 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: true, isHidden: false }
-      ],
+      publicOpportunities: [],
+      publicRisks: [],
       publicSignals: [],
       publicDerivativesLive: null,
       publicScenarios: [],
@@ -531,9 +523,31 @@
       return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
     }
 
+    function renderAdminToolbar() {
+      const wrap = document.getElementById("adminToolbarWrap");
+      if (!wrap) return;
+      if (!isAdmin()) {
+        wrap.classList.add("hidden");
+        wrap.classList.remove("flex");
+        wrap.innerHTML = "";
+        return;
+      }
+      wrap.classList.remove("hidden");
+      wrap.classList.add("flex");
+      wrap.innerHTML = `
+        <button type="button" id="editSessionDateBtn" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#111827] hover:bg-[#1E293B] text-indigo-300 border border-indigo-500/40 transition cursor-pointer">
+          Đổi ngày phiên
+        </button>
+      `;
+      document.getElementById("editSessionDateBtn")?.addEventListener("click", () => {
+        openAdminEditorModal("edit-session-date", null);
+      });
+    }
+
     function renderAuthHeader() {
       const slot = document.getElementById("authStatusSlot");
       const badge = document.getElementById("roleBadge");
+      renderAdminToolbar();
 
       if (badge) {
         if (EARLY_OPEN_ACCESS && (state.role === "guest" || state.role === "free")) {
@@ -779,7 +793,24 @@
         </div>
       `;
 
-      if (type === "add-signal") {
+      if (type === "edit-session-date") {
+        titleEl.textContent = "Cập nhật ngày phiên & Chế độ mở khóa";
+        const defaultDate = state.sessionDateRaw || new Date().toISOString().slice(0, 10);
+        formEl.innerHTML = `
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Ngày phiên dữ liệu *</label>
+            <input id="aeSessionDate" type="date" required value="${escapeHtml(defaultDate)}" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="flex items-center justify-between p-3 rounded-xl bg-[#0B0F17] border border-[#1E293B]">
+            <div>
+              <div class="text-xs font-semibold text-slate-200">Mở trải nghiệm toàn bộ tính năng</div>
+              <div class="text-[11px] text-slate-400">Bật để cho phép tất cả người dùng xem toàn bộ các mục</div>
+            </div>
+            <input id="aeEarlyOpenAccess" type="checkbox" ${EARLY_OPEN_ACCESS ? "checked" : ""} class="w-4 h-4 accent-indigo-500 cursor-pointer" />
+          </div>
+          ${footerButtons}
+        `;
+      } else if (type === "add-signal") {
         titleEl.textContent = "Thêm tín hiệu mua/bán";
         formEl.innerHTML = `
           <div class="grid grid-cols-2 gap-3">
@@ -1032,7 +1063,20 @@
       }
 
       try {
-        if (type === "add-signal") {
+        if (type === "edit-session-date") {
+          const newSessionDate = document.getElementById("aeSessionDate").value;
+          const nextEarlyAccess = document.getElementById("aeEarlyOpenAccess").checked;
+          const { error } = await sbClient
+            .from("market_meta")
+            .upsert([{ id: 1, session_date: newSessionDate, early_open_access: nextEarlyAccess }], { onConflict: "id" });
+          if (error) throw error;
+          state.sessionDateRaw = newSessionDate;
+          state.sessionDate = formatDisplayDate(newSessionDate);
+          EARLY_OPEN_ACCESS = nextEarlyAccess;
+          closeAdminEditorModal();
+          renderAll();
+          showNotice(`Đã cập nhật ngày phiên: ${state.sessionDate}.`);
+        } else if (type === "add-signal") {
           const payload = {
             symbol: document.getElementById("aeSymbol").value.trim().toUpperCase(),
             exchange: document.getElementById("aeExchange").value,
@@ -1050,6 +1094,9 @@
         } else if (type === "add-history") {
           const entryDateVal = document.getElementById("aeEntryDate").value || null;
           const closedDateVal = document.getElementById("aeClosedDate").value;
+          if (entryDateVal && closedDateVal && closedDateVal < entryDateVal) {
+            throw new Error("Ngày đóng lệnh không được nhỏ hơn ngày mua.");
+          }
           const payload = {
             symbol: document.getElementById("aeSymbol").value.trim().toUpperCase(),
             exchange: document.getElementById("aeExchange").value,
@@ -1366,7 +1413,7 @@
               </tr>
             `;
           }).join("")
-        : `<tr class="empty-row"><td colspan="6" class="py-8 text-center text-xs text-slate-400">Không có mã phù hợp bộ lọc.</td></tr>`;
+        : `<tr class="empty-row"><td colspan="6" class="py-8 text-center text-xs text-slate-400">Hiện chưa có mã nào trong danh sách này.</td></tr>`;
 
       return `
         <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
@@ -1757,6 +1804,15 @@
       renderWorkspace();
     }
 
+    function removeRestructureRow(index) {
+      if (state.restructureRows.length <= 1) {
+        state.restructureRows[0] = { symbol: "", buyPrice: "", currentPrice: "", volume: "" };
+      } else {
+        state.restructureRows.splice(index, 1);
+      }
+      renderWorkspace();
+    }
+
     function renderAdminRestructurePanel() {
       if (!isAdmin()) return "";
 
@@ -1903,7 +1959,10 @@
               <label for="restructure-vol-${i}" class="block text-xs text-slate-400 mb-1 md:sr-only">Khối lượng</label>
               <input id="restructure-vol-${i}" data-r-index="${i}" data-r-field="volume" aria-label="Khối lượng dòng ${rowNum}" type="number" step="any" value="${escapeHtml(r.volume)}" placeholder="Khối lượng" class="r-input w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-base md:text-xs text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
-            <div id="restructure-result-${i}" class="col-span-2 md:col-span-4 md:self-center text-right font-mono-num text-xs font-bold ${summary.tone}">${escapeHtml(summary.text)}</div>
+            <div class="col-span-2 md:col-span-4 md:self-center flex items-center justify-end gap-2">
+              <div id="restructure-result-${i}" class="text-right font-mono-num text-xs font-bold ${summary.tone}">${escapeHtml(summary.text)}</div>
+              ${state.restructureRows.length > 1 ? `<button type="button" data-action="remove-restructure-row" data-r-index="${i}" aria-label="Xóa dòng ${rowNum}" class="px-2 py-1 rounded-lg bg-[#0B0F17] hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 border border-[#1E293B] text-xs cursor-pointer">✕</button>` : ""}
+            </div>
           </div>
         `;
       }).join("");
@@ -2258,6 +2317,12 @@
       workspace.querySelectorAll('[data-action="refresh-admin-submissions"]').forEach((btn) => {
         btn.addEventListener("click", () => {
           loadAdminSubmissionsFromSupabase(true);
+        });
+      });
+
+      workspace.querySelectorAll('[data-action="remove-restructure-row"]').forEach((btn) => {
+        btn.addEventListener("click", () => {
+          removeRestructureRow(Number(btn.dataset.rIndex));
         });
       });
 
@@ -2644,6 +2709,7 @@
 
         if (metaRows && metaRows[0]) {
           if (metaRows[0].session_date) {
+            state.sessionDateRaw = String(metaRows[0].session_date).slice(0, 10);
             state.sessionDate = formatDisplayDate(metaRows[0].session_date);
           }
           if (typeof metaRows[0].early_open_access === "boolean") {
@@ -2677,15 +2743,15 @@
             limit: row.limit_text ?? row.buy_limit ?? row.limit ?? "—",
             valuation: row.valuation || row.valuation_label || "Chưa có dữ liệu",
             advisorNotes: parseAdvisorNotes(row.advisor_note ?? row.note),
-            locked: Boolean(row.is_locked ?? row.locked),
+            locked: Boolean(row.is_locked ?? row.locked ?? row.is_paid_only),
             isHidden: Boolean(row.is_hidden)
           };
           if (bucket === "opportunity") opps.push(mapped);
           if (bucket === "risk") risks.push(mapped);
         }
 
-        if (opps.length) state.publicOpportunities = opps;
-        if (risks.length) state.publicRisks = risks;
+        state.publicOpportunities = opps;
+        state.publicRisks = risks;
         renderAll();
       } catch (err) {
         console.error("Lỗi tải dữ liệu Supabase:", err);
