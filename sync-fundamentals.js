@@ -20,48 +20,102 @@ function toNum(val) {
   return Number.isFinite(n) && n !== 0 ? n : null;
 }
 
-async function fetchRatiosFromVndirect() {
-  // Lấy các chỉ số cơ bản (P/E, P/B, ROE, EPS, BVPS) từ API công khai của VNDIRECT
-  // Mã chỉ tiêu VNDIRECT: 51003 (P/E), 51004 (P/B), 52005 (ROE), 53007 (EPS), 53008 (BVPS)
-  const codes = '51003,51004,52005,53007,53008';
-  const url = `https://api-finfo.vndirect.com.vn/v4/ratios/latest?filter=itemCode:${codes}&size=10000`;
-
+async function fetchFromSimplize() {
+  // Nguồn dữ liệu tài chính tổng hợp công khai toàn thị trường (HOSE, HNX, UPCOM)
+  const url = 'https://api.simplize.vn/api/company/se/market?page=0&size=2000';
   const res = await fetch(url, {
     headers: {
-      'User-Agent': 'Mozilla/5.0',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
       Accept: 'application/json',
     },
   });
 
   if (!res.ok) {
-    throw new Error(`Lỗi gọi API VNDIRECT (HTTP ${res.status})`);
+    throw new Error(`HTTP ${res.status}`);
   }
 
   const json = await res.json();
-  const rows = Array.isArray(json.data) ? json.data : [];
-  const map = new Map();
+  const list = Array.isArray(json.data) ? json.data : [];
+  const results = [];
 
-  for (const r of rows) {
-    const sym = String(r.code || '').trim().toUpperCase();
+  for (const item of list) {
+    const sym = String(item.ticker || '').trim().toUpperCase();
     if (!/^[A-Z]{3}$/.test(sym)) continue;
 
-    if (!map.has(sym)) {
-      map.set(sym, { symbol: sym, pe: null, pb: null, roe: null, eps_ttm: null, bvps: null });
-    }
-    const item = map.get(sym);
-    const val = toNum(r.value);
-    const itemCode = String(r.itemCode || '');
+    const pe = toNum(item.peRatio);
+    const pb = toNum(item.pbRatio);
+    const roe = toNum(item.roe);
+    const eps = toNum(item.eps);
+    const bvps = toNum(item.bookValuePerShare);
 
-    if (itemCode === '51003') item.pe = val;
-    else if (itemCode === '51004') item.pb = val;
-    else if (itemCode === '52005') item.roe = val;
-    else if (itemCode === '53007') item.eps_ttm = val !== null && Math.abs(val) < 1000 ? val * 1000 : val;
-    else if (itemCode === '53008') item.bvps = val !== null && Math.abs(val) < 1000 ? val * 1000 : val;
+    if (pe !== null || pb !== null || eps !== null || bvps !== null) {
+      results.push({
+        symbol: sym,
+        pe,
+        pb,
+        roe,
+        eps_ttm: eps !== null && Math.abs(eps) < 1000 ? eps * 1000 : eps,
+        bvps: bvps !== null && Math.abs(bvps) < 1000 ? bvps * 1000 : bvps,
+      });
+    }
   }
 
-  return Array.from(map.values()).filter(
-    (x) => x.pe !== null || x.pb !== null || x.eps_ttm !== null || x.bvps !== null
-  );
+  return results;
+}
+
+async function fetchFromTcbsFallback(symbols) {
+  // Nguồn dự phòng trực tiếp từ TCBS cho từng mã nếu nguồn chính bảo trì
+  const results = [];
+  for (let i = 0; i < symbols.length; i += 10) {
+    const batch = symbols.slice(i, i + 10);
+    const settled = await Promise.all(
+      batch.map(async (sym) => {
+        try {
+          const res = await fetch(
+            `https://apipubaws.tcbs.com.vn/tcanalysis/v1/finance/${sym}/financialratio?yearly=0&isAll=false`,
+            { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' } }
+          );
+          if (!res.ok) return null;
+          const arr = await res.json();
+          const latest = Array.isArray(arr) && arr.length > 0 ? arr[0] : null;
+          if (!latest) return null;
+
+          const pe = toNum(latest.priceToEarning);
+          const pb = toNum(latest.priceToBook);
+          const roe = toNum(latest.roe);
+          const eps = toNum(latest.earningPerShare);
+          const bvps = toNum(latest.bookValuePerShare);
+
+          if (pe === null && pb === null && eps === null && bvps === null) return null;
+          return {
+            symbol: sym,
+            pe,
+            pb,
+            roe,
+            eps_ttm: eps !== null && Math.abs(eps) < 1000 ? eps * 1000 : eps,
+            bvps: bvps !== null && Math.abs(bvps) < 1000 ? bvps * 1000 : bvps,
+          };
+        } catch {
+          return null;
+        }
+      })
+    );
+    for (const r of settled) {
+      if (r) results.push(r);
+    }
+    await sleep(150);
+  }
+  return results;
+}
+
+async function getActiveSymbolsFromSupabase() {
+  // Lấy danh sách mã từ bảng screener_items & stock_fundamentals để đảm bảo có dữ liệu dự phòng
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/screener_items?select=symbol`, {
+    headers: HEADERS,
+  });
+  if (!res.ok) return [];
+  const rows = await res.json();
+  return [...new Set(rows.map((r) => String(r.symbol || '').trim().toUpperCase()).filter(Boolean))];
 }
 
 async function upsertBatch(rows) {
@@ -77,12 +131,21 @@ async function upsertBatch(rows) {
 }
 
 async function main() {
-  console.log('[1] Đang tải chỉ số định giá (P/E, P/B, ROE, EPS, BVPS) toàn thị trường...');
-  const records = await fetchRatiosFromVndirect();
-  console.log(`    -> Lấy được dữ liệu cơ bản của ${records.length} mã cổ phiếu.`);
+  console.log('[1] Đang tải chỉ số định giá (P/E, P/B, ROE, EPS, BVPS)...');
+  let records = [];
+
+  try {
+    records = await fetchFromSimplize();
+    console.log(`    -> Nguồn 1 thành công: lấy được ${records.length} mã.`);
+  } catch (err) {
+    console.warn(`    -> Nguồn 1 tạm gián đoạn (${err.message}), tự động chuyển sang nguồn dự phòng TCBS...`);
+    const syms = await getActiveSymbolsFromSupabase();
+    records = await fetchFromTcbsFallback(syms);
+    console.log(`    -> Nguồn dự phòng TCBS thành công: lấy được ${records.length} mã.`);
+  }
 
   if (records.length === 0) {
-    console.warn('[Cảnh báo] Không lấy được bản ghi nào từ nguồn dữ liệu.');
+    console.error('[Lỗi] Không lấy được dữ liệu từ cả 2 nguồn.');
     process.exit(1);
   }
 
@@ -95,11 +158,11 @@ async function main() {
       updated_at: nowIso,
     }));
     await upsertBatch(batch);
-    console.log(`    Đã đồng bộ ${Math.min(i + batchSize, records.length)}/${records.length} mã...`);
-    await sleep(200);
+    console.log(`    Đã đồng bộ ${Math.min(i + batchSize, records.length)}/${records.length} mã lên Supabase...`);
+    await sleep(150);
   }
 
-  console.log('=== ĐỒNG BỘ DỮ LIỆU ĐỊNH GIÁ LÊN SUPABASE THÀNH CÔNG ===');
+  console.log('=== HOÀN TẤT ĐỒNG BỘ DỮ LIỆU ĐỊNH GIÁ ===');
 }
 
 main().catch((err) => {
