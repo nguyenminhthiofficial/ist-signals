@@ -528,7 +528,7 @@
       const yyyy = dt.getFullYear();
       const hh = String(dt.getHours()).padStart(2, "0");
       const min = String(dt.getMinutes()).padStart(2, "0");
-      return `dd/{mm}/${yyyy} hh:{min}`;
+      return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
     }
 
     function renderAuthHeader() {
@@ -650,7 +650,7 @@
       state.editingAdvisorTarget = { bucket, symbol };
       const selectedSet = new Set(row.advisorNotes || []);
 
-      document.getElementById("advisorModalTitle").textContent = `Ghi chú cố vấn — row.symbol({row.exchange})`;
+      document.getElementById("advisorModalTitle").textContent = `Ghi chú cố vấn — ${row.symbol} (${row.exchange})`;
 
       const checklistHtml = ADVISOR_LABEL_GROUPS.map((group) => {
         const itemsHtml = group.labels.map((label) => {
@@ -658,7 +658,7 @@
           return `
             <label class="flex items-center gap-2.5 p-2 rounded-xl bg-[#0B0F17] hover:bg-[#172033] border border-[#1E293B] cursor-pointer transition">
               <input type="checkbox" value="${escapeHtml(label)}" ${checked} class="advisor-label-checkbox w-4 h-4 rounded accent-indigo-500 cursor-pointer shrink-0" />
-              <span class="px-2 py-0.5 rounded-md text-xs font-semibold border group.badgeClass">{escapeHtml(label)}</span>
+              <span class="px-2 py-0.5 rounded-md text-xs font-semibold border ${group.badgeClass}">${escapeHtml(label)}</span>
             </label>
           `;
         }).join("");
@@ -1210,7 +1210,7 @@
         "Chưa có dữ liệu": "bg-slate-800/70 text-slate-400 border-slate-700"
       };
       const cls = map[normalized];
-      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border cls">{escapeHtml(normalized)}</span>`;
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}">${escapeHtml(normalized)}</span>`;
     }
 
     function liquidityMeter(level) {
@@ -1229,7 +1229,7 @@
         return `<i class="${h} ${cls}"></i>`;
       }).join("");
       return `
-        <span class="inline-flex items-center gap-2" aria-label="Thanh khoản: escapeHtml(level)({count}/5)">
+        <span class="inline-flex items-center gap-2" aria-label="Thanh khoản: ${escapeHtml(level)} (${count}/5)">
           <span class="liq-meter" aria-hidden="true">${bars}</span>
           <span class="text-xs font-semibold text-slate-200">${escapeHtml(level)}</span>
         </span>
@@ -1241,7 +1241,7 @@
       const str = String(rawDate).trim();
       const dateOnlyMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       if (dateOnlyMatch) {
-        return `dateOnlyMatch[3]/{dateOnlyMatch[2]}/${dateOnlyMatch[1]}`;
+        return `${dateOnlyMatch[3]}/${dateOnlyMatch[2]}/${dateOnlyMatch[1]}`;
       }
       if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
         return str;
@@ -1278,7 +1278,7 @@
       const notes = Array.isArray(r.advisorNotes) ? r.advisorNotes : [];
       const badgesHtml = notes.map((lbl) => {
         const cls = getAdvisorLabelBadgeClass(lbl);
-        return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border cls">{escapeHtml(lbl)}</span>`;
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${cls}">${escapeHtml(lbl)}</span>`;
       }).join("");
 
       if (isAdmin()) {
@@ -1290,10 +1290,10 @@
         return `
           <div class="flex flex-wrap items-center justify-end md:justify-start gap-1.5">
             ${badgesHtml || `<span class="text-xs text-slate-400 mr-1">—</span>`}
-            <button type="button" data-action="edit-advisor-labels" data-bucket="escapeHtml(bucket)"data-symbol="{escapeHtml(r.symbol)}" class="px-2 py-0.5 rounded-md bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold transition cursor-pointer">
+            <button type="button" data-action="edit-advisor-labels" data-bucket="${escapeHtml(bucket)}" data-symbol="${escapeHtml(r.symbol)}" class="px-2 py-0.5 rounded-md bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold transition cursor-pointer">
               ${btnText}
             </button>
-            <button type="button" data-action="toggle-hide-screener" data-bucket="escapeHtml(bucket)"data-symbol="{escapeHtml(r.symbol)}" class="${hideBtnCls}">
+            <button type="button" data-action="toggle-hide-screener" data-bucket="${escapeHtml(bucket)}" data-symbol="${escapeHtml(r.symbol)}" class="${hideBtnCls}">
               ${hideBtnText}
             </button>
           </div>
@@ -1320,7 +1320,7 @@
                   <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span><span class="locked-blur font-extrabold">XXX</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></span></td>
                   <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap"><span class="locked-blur">Nội dung Trả phí</span></td>
                   <td data-label="Thanh khoản" class="py-3.5 px-4 whitespace-nowrap">${liquidityMeter(r.liquidity)}</td>
-                  <td data-label="limitLabel"class="py-3.5px-4whitespace-nowraptext-xsfont-mono-numtext-slate-200">{escapeHtml(r.limit)}</td>
+                  <td data-label="${limitLabel}" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num text-slate-200">${escapeHtml(r.limit)}</td>
                   <td data-label="Định giá" class="py-3.5 px-4 whitespace-nowrap">${valuationBadge(r.valuation)}</td>
                   <td data-label="Ghi chú cố vấn" class="py-3.5 px-4"><button type="button" data-action="go-tab" data-target-tab="sec8" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40 text-xs font-semibold cursor-pointer">Nâng cấp Trả phí để mở khóa</button></td>
                 </tr>
@@ -1348,19 +1348,19 @@
               <tr class="${rowCls}">
                 <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap align-middle">
                   <span>
-                    <span class="font-extrabold symCls">{escapeHtml(r.symbol || "—")}</span>
+                    <span class="font-extrabold ${symCls}">${escapeHtml(r.symbol || "—")}</span>
                     <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span>
                     ${hiddenBadgeHtml}
                   </span>
                 </td>
                 <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap align-middle">
                   <div class="inline-flex flex-col items-end md:items-start gap-1">
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border statusCls">{escapeHtml(statusText)}</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusCls}">${escapeHtml(statusText)}</span>
                     <span class="text-[11px] font-mono-num text-slate-400">Từ ${escapeHtml(appearedStr)}</span>
                   </div>
                 </td>
                 <td data-label="Thanh khoản" class="py-3.5 px-4 whitespace-nowrap align-middle">${liquidityMeter(r.liquidity)}</td>
-                <td data-label="limitLabel"class="py-3.5px-4whitespace-nowraptext-xsfont-mono-numfont-semiboldtext-slate-200align-middle">{escapeHtml(r.limit)}</td>
+                <td data-label="${limitLabel}" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num font-semibold text-slate-200 align-middle">${escapeHtml(r.limit)}</td>
                 <td data-label="Định giá" class="py-3.5 px-4 whitespace-nowrap align-middle">${valuationBadge(r.valuation)}</td>
                 <td data-label="Ghi chú cố vấn" class="py-3.5 px-4 align-middle">${renderAdvisorNotesCell(r, bucket)}</td>
               </tr>
@@ -1420,7 +1420,7 @@
       const body = state.publicSignals.length
         ? state.publicSignals.map((s) => `
           <tr class="surface-hover transition">
-            <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span class="font-extrabold text-white">escapeHtml(s.symbol)</span><spanclass="ml-1.5px-1.5py-0.5roundedtext-xsfont-boldbg-[#0B0F17]text-slate-400borderborder-[#1E293B]">{escapeHtml(s.exchange)}</span></td>
+            <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span class="font-extrabold text-white">${escapeHtml(s.symbol)}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(s.exchange)}</span></td>
             <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">${escapeHtml(s.action)}</span></td>
             <td data-label="Vùng tham khảo" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num text-slate-200">${escapeHtml(s.entryZone)}</td>
             <td data-label="Mục tiêu" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num font-bold text-emerald-400">${escapeHtml(s.target)}</td>
@@ -1476,12 +1476,12 @@
       const body = rows.length
         ? rows.map((r) => `
           <tr class="surface-hover transition">
-            <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span><span class="font-extrabold text-white">escapeHtml(r.symbol)</span><spanclass="ml-1.5px-1.5py-0.5roundedtext-xsfont-boldbg-[#0B0F17]text-slate-400borderborder-[#1E293B]">{escapeHtml(r.exchange)}</span></span></td>
+            <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span><span class="font-extrabold text-white">${escapeHtml(r.symbol)}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></span></td>
             <td data-label="Ngày mua" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.entryDate)}</td>
             <td data-label="Giá vào" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.entry)}</td>
             <td data-label="Ngày đóng" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.date)}</td>
             <td data-label="Giá đóng" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.exit)}</td>
-            <td data-label="Hiệu suất (%)" class="py-3.5 px-4 whitespace-nowrap font-bold font-mono-num r.win?"text-emerald-400":"text-rose-400"">{escapeHtml(r.pnl)}</td>
+            <td data-label="Hiệu suất (%)" class="py-3.5 px-4 whitespace-nowrap font-bold font-mono-num ${r.win ? "text-emerald-400" : "text-rose-400"}">${escapeHtml(r.pnl)}</td>
             <td data-label="Nắm giữ" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.days)}</td>
             <td data-label="Ghi chú" class="py-3.5 px-4"><span class="px-2 py-0.5 rounded-md text-xs bg-slate-500/15 text-slate-300 border border-slate-500/40">${escapeHtml(r.note || "—")}</span></td>
             ${isAdmin() ? `<td data-label="Thao tác" class="py-3.5 px-4 whitespace-nowrap text-right"><button type="button" data-action="delete-history" data-id="${escapeHtml(r.id)}" data-symbol="${escapeHtml(r.symbol)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-semibold cursor-pointer">Xóa</button></td>` : ""}
@@ -1593,10 +1593,10 @@
           <tr class="surface-hover">
             <td data-label="Ngày" class="py-3 px-4 text-xs font-mono-num text-slate-300">${escapeHtml(h.date)}</td>
             <td data-label="Hợp đồng" class="py-3 px-4 text-xs font-bold text-white">${escapeHtml(h.contract)}</td>
-            <td data-label="Vị thế" class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-xs font-bold border h.side==="LONG"?"bg-emerald-500/15text-emerald-300border-emerald-500/35":"bg-rose-500/15text-rose-300border-rose-500/35"">{escapeHtml(h.side)}</span></td>
+            <td data-label="Vị thế" class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-xs font-bold border ${h.side === "LONG" ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35" : "bg-rose-500/15 text-rose-300 border-rose-500/35"}">${escapeHtml(h.side)}</span></td>
             <td data-label="Điểm vào" class="py-3 px-4 text-xs font-mono-num text-slate-300">${escapeHtml(h.entry)}</td>
             <td data-label="Điểm đóng" class="py-3 px-4 text-xs font-mono-num text-slate-300">${escapeHtml(h.exit)}</td>
-            <td data-label="Kết quả" class="py-3 px-4 text-xs font-bold font-mono-num h.positive?"text-emerald-400":"text-rose-400"">{escapeHtml(h.result)}</td>
+            <td data-label="Kết quả" class="py-3 px-4 text-xs font-bold font-mono-num ${h.positive ? "text-emerald-400" : "text-rose-400"}">${escapeHtml(h.result)}</td>
             <td data-label="Ghi chú" class="py-3 px-4 text-xs text-slate-300">${escapeHtml(h.note || "—")}</td>
             ${isAdmin() ? `<td data-label="Thao tác" class="py-3 px-4 whitespace-nowrap text-right"><button type="button" data-action="delete-deriv-history" data-id="${escapeHtml(h.id)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-semibold cursor-pointer">Xóa</button></td>` : ""}
           </tr>
@@ -1673,7 +1673,7 @@
                   <button type="button" data-action="highlight-scenario" data-id="${escapeHtml(sc.id)}" data-state="bearish" class="px-2 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${active === "bearish" ? "bg-rose-500/25 text-rose-200 border-rose-400" : "bg-[#111827] text-rose-300/80 border-rose-500/30 hover:bg-rose-500/15"}">Sáng: Tiêu cực</button>
                   <button type="button" data-action="highlight-scenario" data-id="${escapeHtml(sc.id)}" data-state="none" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-[#111827] text-slate-300 border border-[#1E293B] hover:bg-slate-800 cursor-pointer">Tắt sáng</button>
                   <button type="button" data-action="edit-scenario" data-id="${escapeHtml(sc.id)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/40 hover:bg-indigo-500/30 cursor-pointer">Sửa</button>
-                  <button type="button" data-action="delete-scenario" data-id="escapeHtml(sc.id)"data-symbol="{escapeHtml(sc.symbol)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 cursor-pointer">Xóa</button>
+                  <button type="button" data-action="delete-scenario" data-id="${escapeHtml(sc.id)}" data-symbol="${escapeHtml(sc.symbol)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 cursor-pointer">Xóa</button>
                 </div>
               `
               : "";
@@ -1732,9 +1732,9 @@
       }
       const diffPct = ((cur - buy) / buy) * 100;
       const sign = diffPct > 0 ? "+" : "";
-      const pctText = `sign{diffPct.toFixed(2).replace(".", ",")}%`;
+      const pctText = `${sign}${diffPct.toFixed(2).replace(".", ",")}%`;
       const pnlText = vol > 0
-        ? `diffPct>0?"+":""{Math.round((cur - buy) * vol).toLocaleString("vi-VN")} đ`
+        ? `${diffPct > 0 ? "+" : ""}${Math.round((cur - buy) * vol).toLocaleString("vi-VN")} đ`
         : "—";
       const tone = diffPct > 0 ? "text-emerald-400" : diffPct < 0 ? "text-rose-400" : "text-slate-300";
       return { text: `${pctText} • ${pnlText}`, tone };
@@ -1780,12 +1780,12 @@
                   if (buy > 0 && cur > 0) {
                     const diffPct = ((cur - buy) / buy) * 100;
                     const sign = diffPct > 0 ? "+" : "";
-                    const pctStr = `sign{diffPct.toFixed(2).replace(".", ",")}%`;
+                    const pctStr = `${sign}${diffPct.toFixed(2).replace(".", ",")}%`;
                     const vndStr = vol > 0
-                      ? ` (diffPct>0?"+":""{Math.round((cur - buy) * vol).toLocaleString("vi-VN")} đ)`
+                      ? ` (${diffPct > 0 ? "+" : ""}${Math.round((cur - buy) * vol).toLocaleString("vi-VN")} đ)`
                       : "";
                     const tone = diffPct > 0 ? "text-emerald-400" : diffPct < 0 ? "text-rose-400" : "text-slate-300";
-                    pnlHtml = `<span class="font-bold font-mono-num tone">{pctStr}${vndStr}</span>`;
+                    pnlHtml = `<span class="font-bold font-mono-num ${tone}">${pctStr}${vndStr}</span>`;
                   }
 
                   return `
@@ -1809,7 +1809,7 @@
               portfolioTotalHtml = `
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#1E293B] text-xs">
                   <span class="text-slate-400">Tổng vốn tạm tính: <strong class="text-slate-200 font-mono-num">${Math.round(totalCost).toLocaleString("vi-VN")} đ</strong></span>
-                  <span class="text-slate-400">Tổng lãi/lỗ: <strong class="font-mono-num tone">{sign}netPct.toFixed(2).replace(".",",")%({sign}${Math.round(netDiff).toLocaleString("vi-VN")} đ)</strong></span>
+                  <span class="text-slate-400">Tổng lãi/lỗ: <strong class="font-mono-num ${tone}">${sign}${netPct.toFixed(2).replace(".", ",")}% (${sign}${Math.round(netDiff).toLocaleString("vi-VN")} đ)</strong></span>
                 </div>
               `;
             }
@@ -1837,7 +1837,7 @@
                       ${displayEmail ? `<span>Email: <strong class="text-slate-200 select-all">${escapeHtml(displayEmail)}</strong></span>` : ""}
                     </div>
                   </div>
-                  <button type="button" data-action="delete-restructure-req" data-id="escapeHtml(req.id)"data-name="{escapeHtml(displayName)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-semibold cursor-pointer shrink-0">
+                  <button type="button" data-action="delete-restructure-req" data-id="${escapeHtml(req.id)}" data-name="${escapeHtml(displayName)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-semibold cursor-pointer shrink-0">
                     Xóa
                   </button>
                 </div>
@@ -1889,21 +1889,21 @@
           <div class="grid grid-cols-2 md:grid-cols-12 gap-2.5 items-end p-3 rounded-xl bg-[#111827] border border-[#1E293B]">
             <div class="col-span-1 md:col-span-2">
               <label for="restructure-symbol-${i}" class="block text-xs text-slate-400 mb-1 md:sr-only">Mã CP</label>
-              <input id="restructure-symbol-i"data-r-index="{i}" data-r-field="symbol" aria-label="Mã cổ phiếu dòng rowNum"type="text"value="{escapeHtml(r.symbol)}" placeholder="Mã CP" class="r-input w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-base md:text-xs text-white uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="restructure-symbol-${i}" data-r-index="${i}" data-r-field="symbol" aria-label="Mã cổ phiếu dòng ${rowNum}" type="text" value="${escapeHtml(r.symbol)}" placeholder="Mã CP" class="r-input w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-base md:text-xs text-white uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
             <div class="col-span-1 md:col-span-2">
               <label for="restructure-buy-${i}" class="block text-xs text-slate-400 mb-1 md:sr-only">Giá vốn</label>
-              <input id="restructure-buy-i"data-r-index="{i}" data-r-field="buyPrice" aria-label="Giá vốn dòng rowNum"type="number"step="any"value="{escapeHtml(r.buyPrice)}" placeholder="Giá vốn" class="r-input w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-base md:text-xs text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="restructure-buy-${i}" data-r-index="${i}" data-r-field="buyPrice" aria-label="Giá vốn dòng ${rowNum}" type="number" step="any" value="${escapeHtml(r.buyPrice)}" placeholder="Giá vốn" class="r-input w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-base md:text-xs text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
             <div class="col-span-1 md:col-span-2">
               <label for="restructure-cur-${i}" class="block text-xs text-slate-400 mb-1 md:sr-only">Giá hiện tại</label>
-              <input id="restructure-cur-i"data-r-index="{i}" data-r-field="currentPrice" aria-label="Giá hiện tại dòng rowNum"type="number"step="any"value="{escapeHtml(r.currentPrice)}" placeholder="Giá hiện tại" class="r-input w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-base md:text-xs text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="restructure-cur-${i}" data-r-index="${i}" data-r-field="currentPrice" aria-label="Giá hiện tại dòng ${rowNum}" type="number" step="any" value="${escapeHtml(r.currentPrice)}" placeholder="Giá hiện tại" class="r-input w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-base md:text-xs text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
             <div class="col-span-1 md:col-span-2">
               <label for="restructure-vol-${i}" class="block text-xs text-slate-400 mb-1 md:sr-only">Khối lượng</label>
-              <input id="restructure-vol-i"data-r-index="{i}" data-r-field="volume" aria-label="Khối lượng dòng rowNum"type="number"step="any"value="{escapeHtml(r.volume)}" placeholder="Khối lượng" class="r-input w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-base md:text-xs text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="restructure-vol-${i}" data-r-index="${i}" data-r-field="volume" aria-label="Khối lượng dòng ${rowNum}" type="number" step="any" value="${escapeHtml(r.volume)}" placeholder="Khối lượng" class="r-input w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-2.5 py-2 text-base md:text-xs text-white font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
-            <div id="restructure-result-${i}" class="col-span-2 md:col-span-4 md:self-center text-right font-mono-num text-xs font-bold summary.tone">{escapeHtml(summary.text)}</div>
+            <div id="restructure-result-${i}" class="col-span-2 md:col-span-4 md:self-center text-right font-mono-num text-xs font-bold ${summary.tone}">${escapeHtml(summary.text)}</div>
           </div>
         `;
       }).join("");
@@ -2038,12 +2038,12 @@
                       <div class="text-xs text-emerald-300 font-mono-num font-semibold select-all">${escapeHtml(displayPhone)}</div>
                       ${displayEmail ? `<div class="text-[11px] text-slate-300 select-all">${escapeHtml(displayEmail)}</div>` : ""}
                     </div>
-                    <button type="button" data-action="delete-booking" data-id="escapeHtml(b.id)"data-name="{escapeHtml(displayName)}" class="px-2 py-0.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-[11px] font-semibold cursor-pointer shrink-0">
+                    <button type="button" data-action="delete-booking" data-id="${escapeHtml(b.id)}" data-name="${escapeHtml(displayName)}" class="px-2 py-0.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-[11px] font-semibold cursor-pointer shrink-0">
                       Xóa
                     </button>
                   </div>
-                  <div class="text-xs text-slate-200 font-medium">escapeHtml(b.need||"Tưvấn")•NAV:<strong>{escapeHtml(b.nav_size || "—")}</strong></div>
-                  <div class="text-[11px] text-slate-400">Hẹn: <strong class="text-slate-200">escapeHtml(dateStr)</strong>({escapeHtml(slotStr)}) • Gửi: ${escapeHtml(formatDisplayDateTime(b.created_at))}</div>
+                  <div class="text-xs text-slate-200 font-medium">${escapeHtml(b.need || "Tư vấn")} • NAV: <strong>${escapeHtml(b.nav_size || "—")}</strong></div>
+                  <div class="text-[11px] text-slate-400">Hẹn: <strong class="text-slate-200">${escapeHtml(dateStr)}</strong> (${escapeHtml(slotStr)}) • Gửi: ${escapeHtml(formatDisplayDateTime(b.created_at))}</div>
                 </div>
               `;
             }).join("")
@@ -2464,7 +2464,7 @@
         const { data: profile } = await sbClient
           .from("user_profiles")
           .select("role")
-          .or(`id.eq.user.id,userid.eq.{user.id}`)
+          .or(`id.eq.${user.id},user_id.eq.${user.id}`)
           .limit(1)
           .maybeSingle();
         const rawRole = (profile?.role || "").toLowerCase();
@@ -2571,7 +2571,7 @@
               entryDate: formatDisplayDate(rawBuyDate, "—"),
               entry: formatPriceNumber(entryNum),
               exit: formatPriceNumber(exitNum),
-              pnl: `sign{pct.toFixed(2).replace(".", ",")}%`,
+              pnl: `${sign}${pct.toFixed(2).replace(".", ",")}%`,
               win,
               holdDays: Number(r.hold_days) || 0,
               days: `${Number(r.hold_days) || 0} ngày`,
@@ -2605,7 +2605,7 @@
               side: r.side || "LONG",
               entry: formatDerivativesPoint(r.entry_point),
               exit: formatDerivativesPoint(r.exit_point),
-              result: `sign{pts.toFixed(1).replace(".", ",")} điểm`,
+              result: `${sign}${pts.toFixed(1).replace(".", ",")} điểm`,
               positive: pts >= 0,
               note: r.note || ""
             };
@@ -2702,4 +2702,3 @@
   </script>
 </body>
 </html>
-
