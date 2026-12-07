@@ -64,7 +64,6 @@ function getDateParts(daysAgo = 0) {
 }
 
 const FROM_DATE = getDateParts(120);
-const RECENT_DATE = getDateParts(10);
 const TO_DATE = getDateParts(0);
 
 async function getSsiAccessToken() {
@@ -88,21 +87,49 @@ async function getSsiAccessToken() {
   return token;
 }
 
-function pickNumberField(obj, candidates) {
-  if (!obj || typeof obj !== 'object') return null;
+function parseNumericValue(val) {
+  if (val === undefined || val === null || val === '' || typeof val === 'boolean') return null;
+  if (typeof val === 'number') {
+    return Number.isFinite(val) && val !== 0 ? val : null;
+  }
+  if (typeof val === 'string') {
+    const cleaned = val.trim().replace(/,/g, '');
+    if (!cleaned) return null;
+    const num = Number(cleaned);
+    return Number.isFinite(num) && num !== 0 ? num : null;
+  }
+  return null;
+}
+
+function findNumericMetricDeep(obj, candidates, depth = 0) {
+  if (!obj || typeof obj !== 'object' || depth > 3) return null;
+
+  if (Array.isArray(obj)) {
+    for (const item of obj) {
+      const found = findNumericMetricDeep(item, candidates, depth + 1);
+      if (found !== null) return found;
+    }
+    return null;
+  }
+
   const lowerMap = new Map();
   for (const [k, v] of Object.entries(obj)) {
     lowerMap.set(k.toLowerCase(), v);
   }
+
   for (const key of candidates) {
     const val = lowerMap.get(key.toLowerCase());
-    if (val !== undefined && val !== null && val !== '') {
-      const num = Number(val);
-      if (Number.isFinite(num) && num !== 0) {
-        return num;
-      }
+    const parsed = parseNumericValue(val);
+    if (parsed !== null) return parsed;
+  }
+
+  for (const v of Object.values(obj)) {
+    if (v && typeof v === 'object') {
+      const found = findNumericMetricDeep(v, candidates, depth + 1);
+      if (found !== null) return found;
     }
   }
+
   return null;
 }
 
@@ -111,10 +138,36 @@ function extractRawValuationFields(obj) {
     return { pe: null, pb: null, eps: null, bvps: null };
   }
   return {
-    pe: pickNumberField(obj, ['pe', 'p_e', 'priceToEarning', 'priceToEarnings', 'peRatio', 'trailingPe']),
-    pb: pickNumberField(obj, ['pb', 'p_b', 'priceToBook', 'pbRatio']),
-    eps: pickNumberField(obj, ['eps', 'trailingEps', 'eps4Q', 'basicEps', 'dilutedEps']),
-    bvps: pickNumberField(obj, ['bvps', 'bookValue', 'bookValuePerShare', 'bv']),
+    pe: findNumericMetricDeep(obj, [
+      'pe',
+      'p_e',
+      'priceToEarning',
+      'priceToEarnings',
+      'peRatio',
+      'trailingPe',
+      'peTrailing',
+    ]),
+    pb: findNumericMetricDeep(obj, [
+      'pb',
+      'p_b',
+      'priceToBook',
+      'pbRatio',
+      'pbTrailing',
+    ]),
+    eps: findNumericMetricDeep(obj, [
+      'eps',
+      'trailingEps',
+      'eps4Q',
+      'basicEps',
+      'dilutedEps',
+      'epsTrailing',
+    ]),
+    bvps: findNumericMetricDeep(obj, [
+      'bvps',
+      'bookValue',
+      'bookValuePerShare',
+      'bv',
+    ]),
   };
 }
 
@@ -148,84 +201,96 @@ async function fetchSecuritiesByBoard(board, token) {
 // ==========================================
 // 3. LẤY CHỈ SỐ & TÍNH ĐỊNH GIÁ TRỰC TIẾP TỪ API SSI
 // ==========================================
-let lockedValuationEndpoint = null;
+let lockedValuationSourceIdx = null;
 let loggedValuationSample = false;
+let loggedValuationDiag = false;
 
-async function fetchSsiJsonSafe(url, token) {
+async function fetchJsonWithHeaders(url, headers) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      const res = await fetch(url, {
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      const res = await fetch(url, { headers });
       if (res.status === 429) {
         await sleep(1000 * attempt);
         continue;
       }
-      if (!res.ok) return null;
-      const json = await res.json();
-      if (json && json.code && json.code !== 200 && json.code !== 204) {
-        return null;
+      const text = await res.text();
+      if (!res.ok) {
+        return { ok: false, status: res.status, text };
       }
-      return json;
-    } catch (_) {
-      if (attempt < 2) await sleep(400);
+      const json = JSON.parse(text);
+      return { ok: true, status: res.status, json };
+    } catch (err) {
+      if (attempt === 2) {
+        return { ok: false, status: 0, text: err.message };
+      }
+      await sleep(400);
     }
   }
-  return null;
-}
-
-function unwrapFirstRecord(json) {
-  if (!json) return null;
-  if (Array.isArray(json)) return json[0] || null;
-  if (Array.isArray(json.data)) return json.data[0] || null;
-  if (json.data && typeof json.data === 'object') return json.data;
-  return json;
+  return { ok: false, status: 0, text: 'Unknown error' };
 }
 
 async function fetchValuationMetricsFromSsi(stock, latestClose, token) {
   const base = stock.rawMetrics || { pe: null, pb: null, eps: null, bvps: null };
   let { pe, pb, eps, bvps } = base;
 
-  const endpoints = [
+  const iboardHeaders = {
+    Accept: 'application/json',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+    Origin: 'https://iboard.ssi.com.vn',
+    Referer: 'https://iboard.ssi.com.vn/',
+  };
+
+  const fastConnectHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+  };
+
+  const sources = [
     {
-      name: 'securitiesDetails',
+      name: 'SSI iBoard Query (iboard-query.ssi.com.vn)',
+      url: `https://iboard-query.ssi.com.vn/stock/${encodeURIComponent(stock.symbol)}`,
+      headers: iboardHeaders,
+    },
+    {
+      name: 'SSI iBoard Stock Info (iboard-api.ssi.com.vn)',
+      url: `https://iboard-api.ssi.com.vn/statistics/company/ssmi/stock-info?symbol=${encodeURIComponent(
+        stock.symbol
+      )}`,
+      headers: iboardHeaders,
+    },
+    {
+      name: 'SSI FastConnect securitiesDetails',
       url: `${SSI_BASE_URL}/api/v3/data/securitiesDetails?board=${encodeURIComponent(
         stock.exchange
       )}&symbol=${encodeURIComponent(stock.symbol)}`,
-    },
-    {
-      name: 'dailyStockPrice',
-      url: `${SSI_BASE_URL}/api/v3/data/dailyStockPrice?symbol=${encodeURIComponent(
-        stock.symbol
-      )}&from=${RECENT_DATE.slash}&to=${TO_DATE.slash}&pageIndex=1&pageSize=5`,
-    },
-    {
-      name: 'financialIndicator',
-      url: `${SSI_BASE_URL}/api/v3/data/financialIndicator?symbol=${encodeURIComponent(
-        stock.symbol
-      )}&pageIndex=1&pageSize=4`,
+      headers: fastConnectHeaders,
     },
   ];
 
-  const orderedEndpoints =
-    lockedValuationEndpoint !== null
+  const orderedIndices =
+    lockedValuationSourceIdx !== null
       ? [
-          endpoints[lockedValuationEndpoint],
-          ...endpoints.filter((_, idx) => idx !== lockedValuationEndpoint),
+          lockedValuationSourceIdx,
+          ...sources.map((_, idx) => idx).filter((idx) => idx !== lockedValuationSourceIdx),
         ]
-      : endpoints;
+      : sources.map((_, idx) => idx);
 
-  for (const ep of orderedEndpoints) {
+  const diagNotes = [];
+
+  for (const idx of orderedIndices) {
     if ((pe !== null || eps !== null) && (pb !== null || bvps !== null)) break;
 
-    const json = await fetchSsiJsonSafe(ep.url, token);
-    const rec = unwrapFirstRecord(json);
-    if (!rec) continue;
+    const src = sources[idx];
+    const res = await fetchJsonWithHeaders(src.url, src.headers);
 
-    const extracted = extractRawValuationFields(rec);
+    if (!res.ok) {
+      if (!loggedValuationDiag) {
+        diagNotes.push(`${src.name}: HTTP ${res.status} (${String(res.text || '').slice(0, 120)})`);
+      }
+      continue;
+    }
+
+    const extracted = extractRawValuationFields(res.json);
     const foundAny =
       extracted.pe !== null ||
       extracted.pb !== null ||
@@ -233,9 +298,9 @@ async function fetchValuationMetricsFromSsi(stock, latestClose, token) {
       extracted.bvps !== null;
 
     if (foundAny) {
-      if (lockedValuationEndpoint === null) {
-        lockedValuationEndpoint = endpoints.findIndex((x) => x.name === ep.name);
-        console.log(`    -> Đã xác nhận nguồn chỉ số định giá SSI: ${ep.name}`);
+      if (lockedValuationSourceIdx === null) {
+        lockedValuationSourceIdx = idx;
+        console.log(`    -> Đã xác nhận nguồn chỉ số định giá SSI: ${src.name}`);
       }
       if (!loggedValuationSample) {
         loggedValuationSample = true;
@@ -247,7 +312,18 @@ async function fetchValuationMetricsFromSsi(stock, latestClose, token) {
       if (pb === null) pb = extracted.pb;
       if (eps === null) eps = extracted.eps;
       if (bvps === null) bvps = extracted.bvps;
+    } else if (!loggedValuationDiag) {
+      const sampleKeys =
+        res.json?.data && typeof res.json.data === 'object'
+          ? Object.keys(Array.isArray(res.json.data) ? res.json.data[0] || {} : res.json.data).slice(0, 12).join(',')
+          : Object.keys(res.json || {}).slice(0, 12).join(',');
+      diagNotes.push(`${src.name}: 200 OK nhưng không khớp key (keys: ${sampleKeys})`);
     }
+  }
+
+  if (!loggedValuationSample && !loggedValuationDiag && diagNotes.length > 0) {
+    loggedValuationDiag = true;
+    console.warn(`    [Chẩn đoán nguồn định giá ${stock.symbol}]: ${diagNotes.join(' | ')}`);
   }
 
   // Nếu API trả về EPS / BVPS mà chưa tính sẵn P/E, P/B -> tự tính theo giá đóng cửa
@@ -535,10 +611,8 @@ function analyzeStock(stock, bars) {
     const lows = findPivotLows(bars, rsi, 2, 2);
     const recentLows = lows.filter((p) => lastIdx - p.index <= 8);
     if (recentLows.length > 0 && lows.length >= 2) {
-      // Chọn đáy 2 có mức giá thấp nhất trong 8 phiên gần nhất
       const p2 = recentLows.reduce((lowest, cur) => (cur.low < lowest.low ? cur : lowest), recentLows[0]);
 
-      // Duyệt toàn bộ đáy trước đó và ưu tiên chọn đáy 1 có giá thấp nhất thỏa mãn RSI 1 < 30
       let bestP1 = null;
       for (const p1 of lows) {
         if (p1.index >= p2.index) break;
@@ -553,6 +627,7 @@ function analyzeStock(stock, bars) {
       }
 
       if (bestP1) {
+        const dist = p2.index - bestP1.index;
         signals.push({
           symbol: stock.symbol,
           exchange: stock.exchange,
@@ -561,7 +636,9 @@ function analyzeStock(stock, bars) {
           liquidity: liq.label,
           limit_text: liq.buyLimit,
           valuation: 'Chưa có dữ liệu',
-          note: null,
+          techNote: `Đáy RSI 1: ${bestP1.rsi.toFixed(1)} (${bestP1.date}) -> Đáy RSI 2: ${p2.rsi.toFixed(
+            1
+          )} (${p2.date}) | Khoảng cách ${dist} phiên | Giá: ${(latest.close / 1000).toFixed(2)}k`,
           locked: false,
           latestClose: latest.close,
           stockRef: stock,
@@ -590,6 +667,7 @@ function analyzeStock(stock, bars) {
     }
 
     if (bestP1) {
+      const dist = p2.index - bestP1.index;
       signals.push({
         symbol: stock.symbol,
         exchange: stock.exchange,
@@ -598,7 +676,9 @@ function analyzeStock(stock, bars) {
         liquidity: liq.label,
         limit_text: liq.buyLimit,
         valuation: 'Chưa có dữ liệu',
-        note: null,
+        techNote: `Đỉnh RSI 1: ${bestP1.rsi.toFixed(1)} (${bestP1.date}) -> Đỉnh RSI 2: ${p2.rsi.toFixed(
+          1
+        )} (${p2.date}) | Khoảng cách ${dist} phiên | Giá: ${(latest.close / 1000).toFixed(2)}k`,
         locked: false,
         latestClose: latest.close,
         stockRef: stock,
@@ -669,6 +749,12 @@ async function syncToSupabase(items, sessionDateDash) {
           ? prev.valuation
           : 'Chưa có dữ liệu';
 
+      // Cột note có ràng buộc NOT NULL: giữ nhãn cố vấn cũ nếu có, ngược lại ghi chuỗi kỹ thuật
+      const safeNote =
+        prev && typeof prev.note === 'string' && prev.note.trim() !== ''
+          ? prev.note
+          : item.techNote || '';
+
       return {
         symbol: item.symbol,
         exchange: item.exchange,
@@ -679,7 +765,7 @@ async function syncToSupabase(items, sessionDateDash) {
         liquidity: item.liquidity,
         limit_text: item.limit_text,
         valuation: resolvedValuation,
-        note: prev?.note ?? null,
+        note: safeNote,
         locked: false,
         is_active: true,
         is_hidden: Boolean(prev?.is_hidden),
@@ -692,7 +778,6 @@ async function syncToSupabase(items, sessionDateDash) {
       body: JSON.stringify(payloadWithAppearedDate),
     });
 
-    // Fallback tự động nếu bảng Supabase chưa được thêm cột appeared_date
     if (!insRes.ok) {
       const errText = await insRes.text();
       if (errText.includes('appeared_date')) {
