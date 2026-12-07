@@ -1,0 +1,32 @@
+name: IST Sync Fundamentals
+
+on:
+  schedule:
+    # Tự động cập nhật mỗi Thứ 7 lúc 20:00 giờ Việt Nam (13:00 UTC)
+    - cron: '0 13 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync-fundamentals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install --upgrade vnstock requests
+
+      - name: Run Fundamentals Sync
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python sync_fundamentals.py
