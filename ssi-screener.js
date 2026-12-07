@@ -64,6 +64,7 @@ function getDateParts(daysAgo = 0) {
 }
 
 const FROM_DATE = getDateParts(120);
+const RECENT_DATE = getDateParts(10);
 const TO_DATE = getDateParts(0);
 
 async function getSsiAccessToken() {
@@ -87,6 +88,36 @@ async function getSsiAccessToken() {
   return token;
 }
 
+function pickNumberField(obj, candidates) {
+  if (!obj || typeof obj !== 'object') return null;
+  const lowerMap = new Map();
+  for (const [k, v] of Object.entries(obj)) {
+    lowerMap.set(k.toLowerCase(), v);
+  }
+  for (const key of candidates) {
+    const val = lowerMap.get(key.toLowerCase());
+    if (val !== undefined && val !== null && val !== '') {
+      const num = Number(val);
+      if (Number.isFinite(num) && num !== 0) {
+        return num;
+      }
+    }
+  }
+  return null;
+}
+
+function extractRawValuationFields(obj) {
+  if (!obj || typeof obj !== 'object') {
+    return { pe: null, pb: null, eps: null, bvps: null };
+  }
+  return {
+    pe: pickNumberField(obj, ['pe', 'p_e', 'priceToEarning', 'priceToEarnings', 'peRatio', 'trailingPe']),
+    pb: pickNumberField(obj, ['pb', 'p_b', 'priceToBook', 'pbRatio']),
+    eps: pickNumberField(obj, ['eps', 'trailingEps', 'eps4Q', 'basicEps', 'dilutedEps']),
+    bvps: pickNumberField(obj, ['bvps', 'bookValue', 'bookValuePerShare', 'bv']),
+  };
+}
+
 async function fetchSecuritiesByBoard(board, token) {
   const res = await fetch(
     `${SSI_BASE_URL}/api/v3/data/securitiesByBoard?board=${encodeURIComponent(board)}`,
@@ -102,17 +133,183 @@ async function fetchSecuritiesByBoard(board, token) {
     console.warn(`[Cảnh báo] Lỗi lấy danh sách sàn ${board}: HTTP ${res.status} - ${errText}`);
     return [];
   }
-  const json = await res.json();
+  const json = JSON.parse(await res.text());
   const list = Array.isArray(json) ? json : Array.isArray(json.data) ? json.data : [];
   return list
     .filter((item) => item && item.symbol && /^[A-Z]{3}$/.test(item.symbol.trim()))
     .map((item) => ({
       symbol: item.symbol.trim(),
       exchange: (item.board || board).toUpperCase(),
-      listedShares: Number(item.listedShares || 0),
+      listedShares: Number(item.listedShares || item.outstandingShares || 0),
+      rawMetrics: extractRawValuationFields(item),
     }));
 }
 
+// ==========================================
+// 3. LẤY CHỈ SỐ & TÍNH ĐỊNH GIÁ TRỰC TIẾP TỪ API SSI
+// ==========================================
+let lockedValuationEndpoint = null;
+let loggedValuationSample = false;
+
+async function fetchSsiJsonSafe(url, token) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (res.status === 429) {
+        await sleep(1000 * attempt);
+        continue;
+      }
+      if (!res.ok) return null;
+      const json = await res.json();
+      if (json && json.code && json.code !== 200 && json.code !== 204) {
+        return null;
+      }
+      return json;
+    } catch (_) {
+      if (attempt < 2) await sleep(400);
+    }
+  }
+  return null;
+}
+
+function unwrapFirstRecord(json) {
+  if (!json) return null;
+  if (Array.isArray(json)) return json[0] || null;
+  if (Array.isArray(json.data)) return json.data[0] || null;
+  if (json.data && typeof json.data === 'object') return json.data;
+  return json;
+}
+
+async function fetchValuationMetricsFromSsi(stock, latestClose, token) {
+  const base = stock.rawMetrics || { pe: null, pb: null, eps: null, bvps: null };
+  let { pe, pb, eps, bvps } = base;
+
+  const endpoints = [
+    {
+      name: 'securitiesDetails',
+      url: `${SSI_BASE_URL}/api/v3/data/securitiesDetails?board=${encodeURIComponent(
+        stock.exchange
+      )}&symbol=${encodeURIComponent(stock.symbol)}`,
+    },
+    {
+      name: 'dailyStockPrice',
+      url: `${SSI_BASE_URL}/api/v3/data/dailyStockPrice?symbol=${encodeURIComponent(
+        stock.symbol
+      )}&from=${RECENT_DATE.slash}&to=${TO_DATE.slash}&pageIndex=1&pageSize=5`,
+    },
+    {
+      name: 'financialIndicator',
+      url: `${SSI_BASE_URL}/api/v3/data/financialIndicator?symbol=${encodeURIComponent(
+        stock.symbol
+      )}&pageIndex=1&pageSize=4`,
+    },
+  ];
+
+  const orderedEndpoints =
+    lockedValuationEndpoint !== null
+      ? [
+          endpoints[lockedValuationEndpoint],
+          ...endpoints.filter((_, idx) => idx !== lockedValuationEndpoint),
+        ]
+      : endpoints;
+
+  for (const ep of orderedEndpoints) {
+    if ((pe !== null || eps !== null) && (pb !== null || bvps !== null)) break;
+
+    const json = await fetchSsiJsonSafe(ep.url, token);
+    const rec = unwrapFirstRecord(json);
+    if (!rec) continue;
+
+    const extracted = extractRawValuationFields(rec);
+    const foundAny =
+      extracted.pe !== null ||
+      extracted.pb !== null ||
+      extracted.eps !== null ||
+      extracted.bvps !== null;
+
+    if (foundAny) {
+      if (lockedValuationEndpoint === null) {
+        lockedValuationEndpoint = endpoints.findIndex((x) => x.name === ep.name);
+        console.log(`    -> Đã xác nhận nguồn chỉ số định giá SSI: ${ep.name}`);
+      }
+      if (!loggedValuationSample) {
+        loggedValuationSample = true;
+        console.log(
+          `    -> Mẫu dữ liệu định giá (${stock.symbol}): PE=${extracted.pe}, PB=${extracted.pb}, EPS=${extracted.eps}, BVPS=${extracted.bvps}`
+        );
+      }
+      if (pe === null) pe = extracted.pe;
+      if (pb === null) pb = extracted.pb;
+      if (eps === null) eps = extracted.eps;
+      if (bvps === null) bvps = extracted.bvps;
+    }
+  }
+
+  // Nếu API trả về EPS / BVPS mà chưa tính sẵn P/E, P/B -> tự tính theo giá đóng cửa
+  if (pe === null && eps !== null && eps > 0 && latestClose > 0) {
+    const epsVnd = eps < 100 && latestClose >= 1000 ? eps * 1000 : eps;
+    pe = latestClose / epsVnd;
+  }
+  if (pb === null && bvps !== null && bvps > 0 && latestClose > 0) {
+    const bvpsVnd = bvps < 200 && latestClose >= 1000 ? bvps * 1000 : bvps;
+    pb = latestClose / bvpsVnd;
+  }
+
+  return { pe, pb };
+}
+
+function classifyValuation({ pe, pb }) {
+  const validPe = typeof pe === 'number' && Number.isFinite(pe) && pe > 0 && pe < 500;
+  const validPb = typeof pb === 'number' && Number.isFinite(pb) && pb > 0 && pb < 100;
+
+  if (!validPe && !validPb) {
+    return 'Chưa có dữ liệu';
+  }
+
+  let peScore = null;
+  if (validPe) {
+    if (pe < 8) peScore = 1;
+    else if (pe < 12) peScore = 2;
+    else if (pe < 18) peScore = 3;
+    else if (pe < 25) peScore = 4;
+    else peScore = 5;
+  }
+
+  let pbScore = null;
+  if (validPb) {
+    if (pb < 1.0) pbScore = 1;
+    else if (pb < 1.5) pbScore = 2;
+    else if (pb < 2.5) pbScore = 3;
+    else if (pb < 4.0) pbScore = 4;
+    else pbScore = 5;
+  }
+
+  let finalScore;
+  if (peScore !== null && pbScore !== null) {
+    finalScore = Math.round((peScore + pbScore) / 2);
+  } else {
+    finalScore = peScore !== null ? peScore : pbScore;
+  }
+
+  const labels = {
+    1: 'Rất thấp',
+    2: 'Thấp',
+    3: 'Hợp lý',
+    4: 'Cao',
+    5: 'Rất cao',
+  };
+
+  return labels[finalScore] || 'Chưa có dữ liệu';
+}
+
+// ==========================================
+// 4. LẤY DỮ LIỆU NẾN OHLC 1D TỪ SSI
+// ==========================================
 const DATE_QUERY_CANDIDATES = [
   {
     name: 'YYYY/MM/DD HH:mm:ss',
@@ -228,7 +425,7 @@ async function fetchOhlcDaily(symbol, token) {
 }
 
 // ==========================================
-// 3. TÍNH RSI(14) & QUÉT PHÂN KỲ CHUẨN IST
+// 5. TÍNH RSI(14) & QUÉT PHÂN KỲ CHUẨN IST
 // ==========================================
 function calculateRSI14(bars) {
   const period = 14;
@@ -333,69 +530,79 @@ function analyzeStock(stock, bars) {
   const lastIdx = bars.length - 1;
   const signals = [];
 
+  // 1. Quét phân kỳ dương RSI(14) — ưu tiên lấy giá thấp nhất & đáy RSI 1 < 30
   if (!liq.hiddenInOpp) {
     const lows = findPivotLows(bars, rsi, 2, 2);
-    if (lows.length >= 2) {
-      const p2 = lows[lows.length - 1];
-      if (lastIdx - p2.index <= 8) {
-        for (let k = lows.length - 2; k >= 0; k--) {
-          const p1 = lows[k];
-          const dist = p2.index - p1.index;
-          if (dist < 3) continue;
-          if (dist > 45) break;
+    const recentLows = lows.filter((p) => lastIdx - p.index <= 8);
+    if (recentLows.length > 0 && lows.length >= 2) {
+      // Chọn đáy 2 có mức giá thấp nhất trong 8 phiên gần nhất
+      const p2 = recentLows.reduce((lowest, cur) => (cur.low < lowest.low ? cur : lowest), recentLows[0]);
 
-          if (p1.rsi < 30 && p2.low < p1.low && p2.rsi > p1.rsi) {
-            signals.push({
-              symbol: stock.symbol,
-              exchange: stock.exchange,
-              bucket: 'opportunity',
-              status: 'Phân kỳ dương RSI(14)',
-              liquidity: liq.label,
-              limit_text: liq.buyLimit,
-              valuation: 'Chưa có dữ liệu',
-              note: `Đáy RSI 1: ${p1.rsi.toFixed(1)} (${p1.date}) -> Đáy RSI 2: ${p2.rsi.toFixed(
-                1
-              )} (${p2.date}) | Khoảng cách ${dist} phiên | Giá: ${(
-                latest.close / 1000
-              ).toFixed(2)}k`,
-              locked: false,
-            });
-            break;
+      // Duyệt toàn bộ đáy trước đó và ưu tiên chọn đáy 1 có giá thấp nhất thỏa mãn RSI 1 < 30
+      let bestP1 = null;
+      for (const p1 of lows) {
+        if (p1.index >= p2.index) break;
+        const dist = p2.index - p1.index;
+        if (dist < 3 || dist > 45) continue;
+
+        if (p1.rsi < 30 && p2.low < p1.low && p2.rsi > p1.rsi) {
+          if (!bestP1 || p1.low < bestP1.low) {
+            bestP1 = p1;
           }
         }
+      }
+
+      if (bestP1) {
+        signals.push({
+          symbol: stock.symbol,
+          exchange: stock.exchange,
+          bucket: 'opportunity',
+          status: 'Mới xuất hiện',
+          liquidity: liq.label,
+          limit_text: liq.buyLimit,
+          valuation: 'Chưa có dữ liệu',
+          note: null,
+          locked: false,
+          latestClose: latest.close,
+          stockRef: stock,
+        });
       }
     }
   }
 
+  // 2. Quét phân kỳ âm RSI(14) — cảnh báo rủi ro
   const highs = findPivotHighs(bars, rsi, 2, 2);
-  if (highs.length >= 2) {
-    const p2 = highs[highs.length - 1];
-    if (lastIdx - p2.index <= 8) {
-      for (let k = highs.length - 2; k >= 0; k--) {
-        const p1 = highs[k];
-        const dist = p2.index - p1.index;
-        if (dist < 3) continue;
-        if (dist > 45) break;
+  const recentHighs = highs.filter((p) => lastIdx - p.index <= 8);
+  if (recentHighs.length > 0 && highs.length >= 2) {
+    const p2 = recentHighs.reduce((highest, cur) => (cur.high > highest.high ? cur : highest), recentHighs[0]);
 
-        if (p1.rsi > 70 && p2.high > p1.high && p2.rsi < p1.rsi) {
-          signals.push({
-            symbol: stock.symbol,
-            exchange: stock.exchange,
-            bucket: 'risk',
-            status: 'Phân kỳ âm RSI(14)',
-            liquidity: liq.label,
-            limit_text: liq.buyLimit,
-            valuation: 'Chưa có dữ liệu',
-            note: `Đỉnh RSI 1: ${p1.rsi.toFixed(1)} (${p1.date}) -> Đỉnh RSI 2: ${p2.rsi.toFixed(
-              1
-            )} (${p2.date}) | Khoảng cách ${dist} phiên | Giá: ${(
-              latest.close / 1000
-            ).toFixed(2)}k`,
-            locked: false,
-          });
-          break;
+    let bestP1 = null;
+    for (const p1 of highs) {
+      if (p1.index >= p2.index) break;
+      const dist = p2.index - p1.index;
+      if (dist < 3 || dist > 45) continue;
+
+      if (p1.rsi > 70 && p2.high > p1.high && p2.rsi < p1.rsi) {
+        if (!bestP1 || p1.high > bestP1.high) {
+          bestP1 = p1;
         }
       }
+    }
+
+    if (bestP1) {
+      signals.push({
+        symbol: stock.symbol,
+        exchange: stock.exchange,
+        bucket: 'risk',
+        status: 'Mới xuất hiện',
+        liquidity: liq.label,
+        limit_text: liq.buyLimit,
+        valuation: 'Chưa có dữ liệu',
+        note: null,
+        locked: false,
+        latestClose: latest.close,
+        stockRef: stock,
+      });
     }
   }
 
@@ -403,7 +610,7 @@ function analyzeStock(stock, bars) {
 }
 
 // ==========================================
-// 4. ĐỒNG BỘ SUPABASE (AN TOÀN DỮ LIỆU)
+// 6. ĐỒNG BỘ SUPABASE (GIỮ GHI CHÚ CỐ VẤN, TRẠNG THÁI ẨN & TIẾP DIỄN)
 // ==========================================
 async function syncToSupabase(items, sessionDateDash) {
   const headers = {
@@ -413,6 +620,27 @@ async function syncToSupabase(items, sessionDateDash) {
     Prefer: 'return=minimal',
   };
 
+  // 1. Đọc lại các bản ghi hiện có để giữ nguyên ghi chú cố vấn, trạng thái ẩn, ngày xuất hiện đầu tiên
+  const existingMap = new Map();
+  try {
+    const existingRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/screener_items?locked=eq.false&select=*`,
+      { headers }
+    );
+    if (existingRes.ok) {
+      const existingRows = await existingRes.json();
+      if (Array.isArray(existingRows)) {
+        for (const row of existingRows) {
+          const key = `${row.bucket}:${row.symbol}`;
+          existingMap.set(key, row);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[Cảnh báo] Không đọc được dữ liệu cũ để đối chiếu trạng thái Tiếp diễn:', err.message);
+  }
+
+  // 2. Xóa các bản ghi tự động cũ
   const delRes = await fetch(
     `${SUPABASE_URL}/rest/v1/screener_items?locked=eq.false`,
     {
@@ -425,23 +653,66 @@ async function syncToSupabase(items, sessionDateDash) {
     throw new Error(`Lỗi xóa dữ liệu cũ screener_items (HTTP ${delRes.status}): ${errText}`);
   }
 
+  // 3. Hợp nhất dữ liệu mới với trạng thái cũ và ghi lên Supabase
   if (items.length > 0) {
-    const payload = items.map((item) => ({
-      ...item,
-      session_date: sessionDateDash,
-    }));
+    const payloadWithAppearedDate = items.map((item) => {
+      const prev = existingMap.get(`${item.bucket}:${item.symbol}`);
+      const isContinuing = Boolean(prev);
+      const appearedDate = prev
+        ? prev.appeared_date || prev.session_date || sessionDateDash
+        : sessionDateDash;
 
-    const insRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items`, {
+      const resolvedValuation =
+        item.valuation && item.valuation !== 'Chưa có dữ liệu'
+          ? item.valuation
+          : prev?.valuation && prev.valuation !== 'Chưa có dữ liệu'
+          ? prev.valuation
+          : 'Chưa có dữ liệu';
+
+      return {
+        symbol: item.symbol,
+        exchange: item.exchange,
+        bucket: item.bucket,
+        status: isContinuing ? 'Tiếp diễn' : 'Mới xuất hiện',
+        appeared_date: appearedDate,
+        session_date: sessionDateDash,
+        liquidity: item.liquidity,
+        limit_text: item.limit_text,
+        valuation: resolvedValuation,
+        note: prev?.note ?? null,
+        locked: false,
+        is_active: true,
+        is_hidden: Boolean(prev?.is_hidden),
+      };
+    });
+
+    let insRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items`, {
       method: 'POST',
       headers,
-      body: JSON.stringify(payload),
+      body: JSON.stringify(payloadWithAppearedDate),
     });
+
+    // Fallback tự động nếu bảng Supabase chưa được thêm cột appeared_date
     if (!insRes.ok) {
       const errText = await insRes.text();
-      throw new Error(`Lỗi ghi dữ liệu mới screener_items (HTTP ${insRes.status}): ${errText}`);
+      if (errText.includes('appeared_date')) {
+        const fallbackPayload = payloadWithAppearedDate.map(({ appeared_date, ...rest }) => rest);
+        insRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(fallbackPayload),
+        });
+        if (!insRes.ok) {
+          const retryErr = await insRes.text();
+          throw new Error(`Lỗi ghi dữ liệu mới screener_items (HTTP ${insRes.status}): ${retryErr}`);
+        }
+      } else {
+        throw new Error(`Lỗi ghi dữ liệu mới screener_items (HTTP ${insRes.status}): ${errText}`);
+      }
     }
   }
 
+  // 4. Cập nhật ngày phiên mới nhất trên market_meta
   const metaRes = await fetch(`${SUPABASE_URL}/rest/v1/market_meta?id=not.is.null`, {
     method: 'PATCH',
     headers,
@@ -454,7 +725,7 @@ async function syncToSupabase(items, sessionDateDash) {
 }
 
 // ==========================================
-// 5. LUỒNG CHẠY CHÍNH
+// 7. LUỒNG CHẠY CHÍNH
 // ==========================================
 async function main() {
   console.log(`=== BẮT ĐẦU QUÉT TÍN HIỆU IST (${FROM_DATE.slash} -> ${TO_DATE.slash}) ===`);
@@ -485,7 +756,7 @@ async function main() {
   }
 
   console.log('[3] Đang tải dữ liệu lịch sử & quét phân kỳ RSI(14) 1D...');
-  const allSignals = [];
+  const rawSignals = [];
   let validOhlcCount = 0;
   let latestTradingDate = TO_DATE.dash;
 
@@ -494,7 +765,7 @@ async function main() {
   if (firstBars.length > 0) {
     validOhlcCount++;
     latestTradingDate = firstBars[firstBars.length - 1].date.replace(/\//g, '-');
-    allSignals.push(...analyzeStock(firstStock, firstBars));
+    rawSignals.push(...analyzeStock(firstStock, firstBars));
   }
 
   const remaining = stocks.slice(1);
@@ -514,23 +785,19 @@ async function main() {
         validOhlcCount++;
         const lastBarDate = bars[bars.length - 1].date.replace(/\//g, '-');
         if (lastBarDate > latestTradingDate) latestTradingDate = lastBarDate;
-        allSignals.push(...analyzeStock(stock, bars));
+        rawSignals.push(...analyzeStock(stock, bars));
       }
     }
 
     const scanned = Math.min(1 + i + CONCURRENCY, stocks.length);
     if (scanned % 100 === 0 || scanned === stocks.length) {
       console.log(
-        `    Đã quét ${scanned}/${stocks.length} mã | Có dữ liệu: ${validOhlcCount} | Tín hiệu đạt chuẩn: ${allSignals.length}`
+        `    Đã quét ${scanned}/${stocks.length} mã | Có dữ liệu: ${validOhlcCount} | Tín hiệu đạt chuẩn: ${rawSignals.length}`
       );
     }
 
     await sleep(150);
   }
-
-  const oppCount = allSignals.filter((s) => s.bucket === 'opportunity').length;
-  const riskCount = allSignals.filter((s) => s.bucket === 'risk').length;
-  console.log(`Tổng kết: Mục 1 (Cơ hội) = ${oppCount} mã | Mục 2 (Cảnh báo rủi ro) = ${riskCount} mã`);
 
   if (validOhlcCount === 0) {
     console.error(
@@ -539,8 +806,26 @@ async function main() {
     process.exit(1);
   }
 
-  console.log('[4] Đang đồng bộ kết quả lên Supabase...');
-  await syncToSupabase(allSignals, latestTradingDate);
+  console.log(`[4] Đang tính chỉ số Định giá (P/E, P/B) từ API SSI cho ${rawSignals.length} tín hiệu...`);
+  const valuationCache = new Map();
+  for (const sig of rawSignals) {
+    if (!valuationCache.has(sig.symbol)) {
+      const metrics = await fetchValuationMetricsFromSsi(sig.stockRef, sig.latestClose, token);
+      valuationCache.set(sig.symbol, classifyValuation(metrics));
+      await sleep(100);
+    }
+    sig.valuation = valuationCache.get(sig.symbol);
+  }
+
+  const oppCount = rawSignals.filter((s) => s.bucket === 'opportunity').length;
+  const riskCount = rawSignals.filter((s) => s.bucket === 'risk').length;
+  const valuedCount = rawSignals.filter((s) => s.valuation !== 'Chưa có dữ liệu').length;
+  console.log(
+    `Tổng kết: Mục 1 (Cơ hội) = ${oppCount} mã | Mục 2 (Cảnh báo rủi ro) = ${riskCount} mã | Có định giá = ${valuedCount}/${rawSignals.length}`
+  );
+
+  console.log('[5] Đang đồng bộ kết quả lên Supabase...');
+  await syncToSupabase(rawSignals, latestTradingDate);
   console.log('=== ĐỒNG BỘ SUPABASE THÀNH CÔNG ===');
 }
 
