@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Định giá Cổ phiếu — IST Signals</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --surface: #111827;
+      --surface-hover: #1a2333;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --red: #ef4444;
+      --badge-bg: #1e293b;
+    }
+
+    body.light {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-hover: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --green: #059669;
+      --red: #dc2626;
+      --badge-bg: #f1f5f9;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .back-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+    }
+
+    .theme-btn {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .header {
+      margin-bottom: 20px;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header p {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-top: 4px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .search-box {
+      flex: 1 1 260px;
+      max-width: 380px;
+      position: relative;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent);
+    }
+
+    .stats {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      min-width: 680px;
+    }
+
+    thead th {
+      text-align: right;
+      padding: 12px 14px;
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    thead th:first-child,
+    thead th:nth-child(2) {
+      text-align: left;
+    }
+
+    thead th:hover {
+      color: var(--text);
+    }
+
+    thead th.active-sort {
+      color: var(--accent);
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.12s;
+    }
+
+    tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: var(--surface-hover);
+    }
+
+    tbody td {
+      padding: 11px 14px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    tbody td:first-child {
+      text-align: left;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    tbody td:nth-child(2) {
+      text-align: left;
+    }
+
+    .period-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--badge-bg);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .roe-pos { color: var(--green); font-weight: 600; }
+    .roe-neg { color: var(--red); font-weight: 600; }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    @media (max-width: 640px) {
+      .header h1 { font-size: 20px; }
+      .controls { flex-direction: column; align-items: stretch; }
+      .search-box { max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <a class="back-btn" href="https://istsignals.ap.vn">← Về trang chủ IST Signals</a>
+      <button class="theme-btn" id="themeToggle" type="button">☀️ Giao diện sáng</button>
+    </div>
+
+    <div class="header">
+      <h1>Định giá Cổ phiếu (Fundamentals)</h1>
+      <p>Dữ liệu chỉ số tài chính mới nhất từ <code>./fundamentals.csv</code> — Bấm vào tiêu đề cột để sắp xếp.</p>
+    </div>
+
+    <div class="controls">
+      <div class="search-box">
+        <input id="searchInput" type="text" placeholder="Tìm nhanh theo mã cổ phiếu (VD: VNM, FPT, HPG)..." autocomplete="off" />
+      </div>
+      <div class="stats" id="statsText">Đang tải dữ liệu...</div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-key="symbol">Mã CK</th>
+            <th data-key="ky_bao_cao">Kỳ báo cáo</th>
+            <th data-key="eps_ttm">EPS TTM</th>
+            <th data-key="bvps">BVPS</th>
+            <th data-key="pe">P/E</th>
+            <th data-key="pb">P/B</th>
+            <th data-key="roe">ROE (%)</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr><td colspan="7" class="empty-state">Đang đọc dữ liệu từ ./fundamentals.csv...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      rows: [],
+      sortKey: 'symbol',
+      sortAsc: true,
+      query: ''
+    };
+
+    const numKeys = new Set(['eps_ttm', 'bvps', 'pe', 'pb', 'roe']);
+
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/);
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(',').map(h => h.trim());
+      return lines.slice(1).map(line => {
+        const cols = line.split(',');
+        const obj = {};
+        headers.forEach((h, i) => {
+          const raw = (cols[i] ?? '').trim();
+          if (numKeys.has(h)) {
+            const val = raw === '' ? null : Number(raw);
+            obj[h] = Number.isFinite(val) ? val : null;
+          } else {
+            obj[h] = raw;
+          }
+        });
+        return obj;
+      }).filter(r => r.symbol);
+    }
+
+    function fmtNum(val, decimals = 2) {
+      if (val === null || val === undefined) return '—';
+      return val.toLocaleString('vi-VN', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function fmtInt(val) {
+      if (val === null || val === undefined) return '—';
+      return Math.round(val).toLocaleString('vi-VN');
+    }
+
+    function render() {
+      const q = state.query.trim().toUpperCase();
+      let filtered = q
+        ? state.rows.filter(r => r.symbol.toUpperCase().includes(q))
+        : [...state.rows];
+
+      filtered.sort((a, b) => {
+        const va = a[state.sortKey];
+        const vb = b[state.sortKey];
+        if (va === null && vb === null) return 0;
+        if (va === null) return 1;
+        if (vb === null) return -1;
+        if (typeof va === 'number' && typeof vb === 'number') {
+          return state.sortAsc ? va - vb : vb - va;
+        }
+        return state.sortAsc
+          ? String(va).localeCompare(String(vb))
+          : String(vb).localeCompare(String(va));
+      });
+
+      document.getElementById('statsText').textContent =
+        `Hiển thị ${filtered.length.toLocaleString('vi-VN')} / ${state.rows.length.toLocaleString('vi-VN')} mã`;
+
+      document.querySelectorAll('thead th').forEach(th => {
+        th.classList.toggle('active-sort', th.dataset.key === state.sortKey);
+        const base = th.textContent.replace(/ [▲▼]$/, '');
+        th.textContent = th.dataset.key === state.sortKey
+          ? `${base} ${state.sortAsc ? '▲' : '▼'}`
+          : base;
+      });
+
+      const tbody = document.getElementById('tableBody');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Không tìm thấy mã cổ phiếu phù hợp.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const roeClass = r.roe === null ? '' : (r.roe >= 0 ? 'roe-pos' : 'roe-neg');
+        const periodHtml = r.ky_bao_cao
+          ? `<span class="period-badge">${r.ky_bao_cao}</span>`
+          : '—';
+        return `
+          <tr>
+            <td>${r.symbol}</td>
+            <td>${periodHtml}</td>
+            <td>${fmtInt(r.eps_ttm)}</td>
+            <td>${fmtInt(r.bvps)}</td>
+            <td>${fmtNum(r.pe, 2)}</td>
+            <td>${fmtNum(r.pb, 2)}</td>
+            <td class="${roeClass}">${r.roe === null ? '—' : fmtNum(r.roe, 2) + '%'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    document.querySelectorAll('thead th').forEach(th => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.key;
+        if (state.sortKey === key) {
+          state.sortAsc = !state.sortAsc;
+        } else {
+          state.sortKey = key;
+          state.sortAsc = key === 'symbol' || key === 'ky_bao_cao';
+        }
+        render();
+      });
+    });
+
+    document.getElementById('searchInput').addEventListener('input', e => {
+      state.query = e.target.value;
+      render();
+    });
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const isLight = document.body.classList.toggle('light');
+      document.getElementById('themeToggle').textContent = isLight ? '🌙 Giao diện tối' : '☀️ Giao diện sáng';
+    });
+
+    fetch('./fundamentals.csv')
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.text();
+      })
+      .then(text => {
+        state.rows = parseCSV(text);
+        render();
+      })
+      .catch(err => {
+        document.getElementById('statsText').textContent = 'Lỗi tải dữ liệu';
+        document.getElementById('tableBody').innerHTML =
+          `<tr><td colspan="7" class="empty-state">Không đọc được <code>./fundamentals.csv</code> (${err.message}). Hãy đảm bảo file nằm cùng thư mục và mở qua web server / GitHub Pages.</td></tr>`;
+      });
+  </script>
+</body>
+</html>
