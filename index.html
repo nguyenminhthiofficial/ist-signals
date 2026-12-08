@@ -131,11 +131,7 @@
 </head>
 <body class="bg-[#0B0F17] text-slate-100 antialiased min-h-screen flex flex-col">
   <div class="bg-[#080B11] border-b border-[#1E293B] text-xs">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2 text-slate-400">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
-        <span>Dữ liệu cập nhật sau phiên • <strong id="sessionDateTop" class="text-slate-200">—</strong></span>
-      </div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-end gap-2">
       <div id="authStatusSlot" class="flex items-center gap-2 flex-wrap text-xs text-slate-300">
         <button id="openLoginBtn" type="button" class="px-3 py-1 rounded-full bg-[#111827] hover:bg-[#1E293B] border border-[#1E293B] text-slate-200 font-semibold transition cursor-pointer">
           Đăng nhập
@@ -155,9 +151,6 @@
           <h1 class="text-base sm:text-lg font-extrabold text-white tracking-tight">
             Tín hiệu thị trường
           </h1>
-          <span id="sessionDateBadge" class="hidden sm:inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#111827] text-slate-300 border border-[#1E293B]">
-            Phiên: —
-          </span>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
@@ -166,6 +159,11 @@
             Mở trải nghiệm toàn bộ tính năng
           </span>
         </div>
+      </div>
+
+      <div class="mt-2 flex items-center gap-2 text-xs text-slate-400">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0"></span>
+        <span>Tín hiệu trong phiên (Realtime): <strong class="text-slate-200 font-semibold">Mục 3, 5</strong> <span class="mx-1.5 text-slate-600">|</span> Dữ liệu quét sau 20h00: <strong class="text-slate-200 font-semibold">Mục 1, 2, 4, 6</strong></span>
       </div>
 
       <div class="mt-3 pt-2.5 border-t border-[#1E293B] sticky top-0 z-30 bg-[#0B0F17]/95 backdrop-blur md:static md:bg-transparent md:backdrop-blur-none">
@@ -1183,13 +1181,23 @@
       renderWorkspace();
     }
 
-    function renderSessionDates() {
-      const topEl = document.getElementById("sessionDateTop");
-      const badgeEl = document.getElementById("sessionDateBadge");
-      const text = state.sessionDate || "—";
-      if (topEl) topEl.textContent = text;
-      if (badgeEl) badgeEl.textContent = `Phiên: ${text}`;
+    function getTodayDisplayDate() {
+      return new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+      }).format(new Date());
     }
+
+    function sectionSessionBadge(type) {
+      const label = type === "realtime"
+        ? `Dữ liệu realtime phiên: ${getTodayDisplayDate()}`
+        : `Dữ liệu quét sau phiên: ${state.sessionDate || "—"}`;
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#0B0F17] text-slate-300 border border-[#1E293B]">${escapeHtml(label)}</span>`;
+    }
+
+    function renderSessionDates() {}
 
     function switchTab(tab) {
       state.activeTab = tab;
@@ -1413,7 +1421,10 @@
       return `
         <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
           <div class="pb-4 border-b border-[#1E293B]">
-            <h2 class="text-lg sm:text-xl font-bold text-white">${escapeHtml(title)}</h2>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h2 class="text-lg sm:text-xl font-bold text-white">${escapeHtml(title)}</h2>
+              ${sectionSessionBadge("eod")}
+            </div>
             <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(subtitle)}</p>
           </div>
           <div class="rounded-xl border border-[#1E293B] md:overflow-x-auto">
@@ -1477,7 +1488,10 @@
         <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
           <div class="pb-4 border-b border-[#1E293B] flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-lg sm:text-xl font-bold text-white">3. Tín hiệu mua/bán</h2>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-lg sm:text-xl font-bold text-white">3. Tín hiệu mua/bán</h2>
+                ${sectionSessionBadge("realtime")}
+              </div>
               <p class="text-xs text-slate-400 mt-0.5">Vùng giá tham khảo, mục tiêu và mức quản trị rủi ro (thông tin tham khảo, không phải khuyến nghị mua/bán).</p>
             </div>
             <div class="flex items-center gap-2">
@@ -1535,7 +1549,10 @@
         <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
           <div class="pb-4 border-b border-[#1E293B] flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-lg sm:text-xl font-bold text-white">4. Lịch sử lệnh</h2>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-lg sm:text-xl font-bold text-white">4. Lịch sử lệnh</h2>
+                ${sectionSessionBadge("eod")}
+              </div>
               <p class="text-xs text-slate-400 mt-0.5">Nhật ký tất toán minh bạch kèm thống kê hiệu suất.</p>
             </div>
             ${isAdmin() ? `<button type="button" data-action="open-admin-modal" data-modal-type="add-history" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">+ Thêm lệnh tất toán</button>` : ""}
@@ -1649,7 +1666,10 @@
         <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-6">
           <div class="pb-4 border-b border-[#1E293B] flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-lg sm:text-xl font-bold text-white">5. Phái sinh VN30F1M</h2>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-lg sm:text-xl font-bold text-white">5. Phái sinh VN30F1M</h2>
+                ${sectionSessionBadge("realtime")}
+              </div>
               <p class="text-xs text-slate-400 mt-0.5">Tín hiệu trong phiên và lịch sử lệnh phái sinh tổng hợp theo ngày.</p>
             </div>
             ${isAdmin() ? `<button type="button" data-action="open-admin-modal" data-modal-type="edit-deriv-live" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">Cập nhật tín hiệu phiên</button>` : ""}
@@ -1752,7 +1772,10 @@
         <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
           <div class="pb-4 border-b border-[#1E293B] flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-lg sm:text-xl font-bold text-white">6. Chiến lược giao dịch theo kịch bản</h2>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-lg sm:text-xl font-bold text-white">6. Chiến lược giao dịch theo kịch bản</h2>
+                ${sectionSessionBadge("eod")}
+              </div>
               <p class="text-xs text-slate-400 mt-0.5">Kế hoạch xử lý chủ động theo từng biến động giá thực tế trên thị trường.</p>
             </div>
             <div class="flex items-center gap-2">
