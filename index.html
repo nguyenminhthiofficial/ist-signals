@@ -1198,9 +1198,55 @@
       renderWorkspace();
     }
 
-    function valuationBadge(level) {
+    const FINANCIAL_SYMBOLS = new Set([
+      "ACB", "BID", "CTG", "HDB", "LPB", "MBB", "MSB", "NAB", "OCB", "SHB", "SSB", "STB",
+      "TCB", "TPB", "VCB", "VIB", "VPB", "EIB", "BAB", "BVB", "ABB", "KLB", "NVB", "PGB",
+      "SGB", "VAB", "VBB", "SSI", "VND", "VCI", "HCM", "SHS", "MBS", "FTS", "BSI", "CTS",
+      "AGR", "BVS", "VIX", "ORS", "TVS", "VDS", "APS", "ART", "BMS", "CSI", "EVS", "HBS",
+      "IVS", "PSI", "SBS", "TCI", "VIG", "VFS", "WSS", "DSE"
+    ]);
+
+    function getValuationInfo(symbol, fallbackLevel) {
       const validLevels = ["Rất thấp", "Thấp", "Hợp lý", "Cao", "Rất cao"];
-      const normalized = validLevels.includes(level) ? level : "Chưa có dữ liệu";
+      const sym = String(symbol || "").trim().toUpperCase();
+      const fund = state.fundamentalsMap && state.fundamentalsMap[sym];
+      if (fund) {
+        const isFin = FINANCIAL_SYMBOLS.has(sym);
+        if (isFin && fund.pb !== null) {
+          const pb = fund.pb;
+          let level = "Rất cao";
+          if (pb < 1.0) level = "Rất thấp";
+          else if (pb < 1.4) level = "Thấp";
+          else if (pb < 2.0) level = "Hợp lý";
+          else if (pb < 2.8) level = "Cao";
+          return { level, display: `${level} (P/B ${pb.toFixed(1)})` };
+        }
+        if (fund.pe !== null) {
+          const pe = fund.pe;
+          let level = "Rất cao";
+          if (pe < 0 || pe >= 25) level = "Rất cao";
+          else if (pe < 8) level = "Rất thấp";
+          else if (pe < 12) level = "Thấp";
+          else if (pe < 18) level = "Hợp lý";
+          else level = "Cao";
+          return { level, display: `${level} (P/E ${pe.toFixed(1)})` };
+        }
+        if (fund.pb !== null) {
+          const pb = fund.pb;
+          let level = "Rất cao";
+          if (pb < 1.0) level = "Rất thấp";
+          else if (pb < 1.4) level = "Thấp";
+          else if (pb < 2.0) level = "Hợp lý";
+          else if (pb < 2.8) level = "Cao";
+          return { level, display: `${level} (P/B ${pb.toFixed(1)})` };
+        }
+      }
+      const normalized = validLevels.includes(fallbackLevel) ? fallbackLevel : "Chưa có dữ liệu";
+      return { level: normalized, display: normalized };
+    }
+
+    function valuationBadge(level, symbol) {
+      const { level: normalized, display } = getValuationInfo(symbol, level);
       const map = {
         "Rất thấp": "bg-emerald-500/25 text-emerald-200 border-emerald-400/60",
         "Thấp": "bg-emerald-500/10 text-emerald-300 border-emerald-500/30",
@@ -1210,7 +1256,7 @@
         "Chưa có dữ liệu": "bg-slate-800/70 text-slate-400 border-slate-700"
       };
       const cls = map[normalized];
-      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}">${escapeHtml(normalized)}</span>`;
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}">${escapeHtml(display)}</span>`;
     }
 
     function liquidityMeter(level) {
@@ -1260,9 +1306,7 @@
 
     function matchScreenerRow(r) {
       if (r.isHidden && !isAdmin()) return false;
-      const valNormalized = ["Rất thấp", "Thấp", "Hợp lý", "Cao", "Rất cao"].includes(r.valuation)
-        ? r.valuation
-        : "Chưa có dữ liệu";
+      const valNormalized = getValuationInfo(r.symbol, r.valuation).level;
       if (state.filters.liquidity !== "ALL" && r.liquidity !== state.filters.liquidity) return false;
       if (state.filters.valuation !== "ALL" && valNormalized !== state.filters.valuation) return false;
       const q = state.filters.search.trim().toLowerCase();
@@ -1321,7 +1365,7 @@
                   <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap"><span class="locked-blur">Nội dung Trả phí</span></td>
                   <td data-label="Thanh khoản" class="py-3.5 px-4 whitespace-nowrap">${liquidityMeter(r.liquidity)}</td>
                   <td data-label="${limitLabel}" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num text-slate-200">${escapeHtml(r.limit)}</td>
-                  <td data-label="Định giá" class="py-3.5 px-4 whitespace-nowrap">${valuationBadge(r.valuation)}</td>
+                  <td data-label="Định giá" class="py-3.5 px-4 whitespace-nowrap">${valuationBadge(r.valuation, r.symbol)}</td>
                   <td data-label="Ghi chú cố vấn" class="py-3.5 px-4"><button type="button" data-action="go-tab" data-target-tab="sec8" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40 text-xs font-semibold cursor-pointer">Nâng cấp Trả phí để mở khóa</button></td>
                 </tr>
               `;
@@ -1361,7 +1405,7 @@
                 </td>
                 <td data-label="Thanh khoản" class="py-3.5 px-4 whitespace-nowrap align-middle">${liquidityMeter(r.liquidity)}</td>
                 <td data-label="${limitLabel}" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num font-semibold text-slate-200 align-middle">${escapeHtml(r.limit)}</td>
-                <td data-label="Định giá" class="py-3.5 px-4 whitespace-nowrap align-middle">${valuationBadge(r.valuation)}</td>
+                <td data-label="Định giá" class="py-3.5 px-4 whitespace-nowrap align-middle">${valuationBadge(r.valuation, r.symbol)}</td>
                 <td data-label="Ghi chú cố vấn" class="py-3.5 px-4 align-middle">${renderAdvisorNotesCell(r, bucket)}</td>
               </tr>
             `;
@@ -2692,9 +2736,40 @@
       }
     }
 
+    async function loadFundamentalsFromCSV() {
+      try {
+        const res = await fetch("./fundamentals.csv");
+        if (!res.ok) return;
+        const text = await res.text();
+        const lines = text.trim().split(/\r?\n/);
+        if (lines.length < 2) return;
+        const headers = lines[0].split(",").map((h) => h.trim());
+        const symIdx = headers.indexOf("symbol");
+        const peIdx = headers.indexOf("pe");
+        const pbIdx = headers.indexOf("pb");
+        if (symIdx === -1) return;
+        const map = {};
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].split(",");
+          const sym = (cols[symIdx] || "").trim().toUpperCase();
+          if (!sym) continue;
+          const peRaw = peIdx !== -1 ? (cols[peIdx] || "").trim() : "";
+          const pbRaw = pbIdx !== -1 ? (cols[pbIdx] || "").trim() : "";
+          const pe = peRaw !== "" && Number.isFinite(Number(peRaw)) ? Number(peRaw) : null;
+          const pb = pbRaw !== "" && Number.isFinite(Number(pbRaw)) ? Number(pbRaw) : null;
+          map[sym] = { pe, pb };
+        }
+        state.fundamentalsMap = map;
+        renderAll();
+      } catch (err) {
+        console.warn("Không thể tải ./fundamentals.csv:", err);
+      }
+    }
+
     sbClient.auth.getSession().then(({ data }) => {
       syncUserSession(data?.session?.user || null);
     });
+    loadFundamentalsFromCSV();
     loadMarketDataFromSupabase();
     loadManualSectionsFromSupabase();
     loadPublicBookingsFromSupabase();
