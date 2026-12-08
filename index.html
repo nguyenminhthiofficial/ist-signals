@@ -1199,11 +1199,10 @@
     }
 
     const FINANCIAL_SYMBOLS = new Set([
-      "ACB", "BID", "CTG", "HDB", "LPB", "MBB", "MSB", "NAB", "OCB", "SHB", "SSB", "STB",
-      "TCB", "TPB", "VCB", "VIB", "VPB", "EIB", "BAB", "BVB", "ABB", "KLB", "NVB", "PGB",
-      "SGB", "VAB", "VBB", "SSI", "VND", "VCI", "HCM", "SHS", "MBS", "FTS", "BSI", "CTS",
-      "AGR", "BVS", "VIX", "ORS", "TVS", "VDS", "APS", "ART", "BMS", "CSI", "EVS", "HBS",
-      "IVS", "PSI", "SBS", "TCI", "VIG", "VFS", "WSS", "DSE"
+      "ACB", "BID", "VCB", "CTG", "MBB", "TCB", "VPB", "STB", "HDB", "SHB", "VIB", "TPB",
+      "LPB", "MSB", "OCB", "EIB", "NAB", "BAB", "ABB", "VAB", "BVB", "KLB", "PGB", "SGB",
+      "NVB", "SSI", "VND", "VCI", "HCM", "SHS", "MBS", "VIX", "FTS", "BSI", "CTS", "AGR",
+      "BVS", "VDS", "ORS", "TVS", "APS", "IVS", "WSS", "VFS"
     ]);
 
     function getValuationInfo(symbol, fallbackLevel) {
@@ -1219,9 +1218,9 @@
           else if (pb < 1.4) level = "Thấp";
           else if (pb < 2.0) level = "Hợp lý";
           else if (pb < 2.8) level = "Cao";
-          return { level, display: `${level} (P/B ${pb.toFixed(1)})` };
+          return { level, display: level };
         }
-        if (fund.pe !== null) {
+        if (!isFin && fund.pe !== null) {
           const pe = fund.pe;
           let level = "Rất cao";
           if (pe < 0 || pe >= 25) level = "Rất cao";
@@ -1229,16 +1228,7 @@
           else if (pe < 12) level = "Thấp";
           else if (pe < 18) level = "Hợp lý";
           else level = "Cao";
-          return { level, display: `${level} (P/E ${pe.toFixed(1)})` };
-        }
-        if (fund.pb !== null) {
-          const pb = fund.pb;
-          let level = "Rất cao";
-          if (pb < 1.0) level = "Rất thấp";
-          else if (pb < 1.4) level = "Thấp";
-          else if (pb < 2.0) level = "Hợp lý";
-          else if (pb < 2.8) level = "Cao";
-          return { level, display: `${level} (P/B ${pb.toFixed(1)})` };
+          return { level, display: level };
         }
       }
       const normalized = validLevels.includes(fallbackLevel) ? fallbackLevel : "Chưa có dữ liệu";
