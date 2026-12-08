@@ -734,26 +734,32 @@
       const row = list.find((item) => item.symbol === symbol);
       if (!row) return;
 
+      const sym = String(row.symbol || "").trim().toUpperCase();
       const nextHidden = !row.isHidden;
 
       try {
-        let query = sbClient.from("screener_items").update({ is_hidden: nextHidden });
-        if (row.id) {
-          query = query.eq("id", row.id);
-        } else {
-          query = query.eq("symbol", row.symbol).eq("bucket", bucket).eq("is_active", true);
-        }
-        const { error } = await query;
+        const { error } = nextHidden
+          ? await sbClient.from("hidden_symbols").upsert({ symbol: sym }, { onConflict: "symbol" })
+          : await sbClient.from("hidden_symbols").delete().eq("symbol", sym);
+
         if (error) {
           showNotice("Không thể cập nhật trạng thái ẩn: " + (error.message || "Lỗi quyền truy cập."));
           return;
         }
-        row.isHidden = nextHidden;
+        if (!state.hiddenSymbols) state.hiddenSymbols = new Set();
+        if (nextHidden) state.hiddenSymbols.add(sym);
+        else state.hiddenSymbols.delete(sym);
+
+        for (const item of [...state.publicOpportunities, ...state.publicRisks]) {
+          if (String(item.symbol || "").trim().toUpperCase() === sym) {
+            item.isHidden = nextHidden;
+          }
+        }
         renderWorkspace();
         showNotice(
           nextHidden
-            ? `Đã ẩn mã ${row.symbol} khỏi danh sách hiển thị cho khách.`
-            : `Đã hiện lại mã ${row.symbol} cho tất cả người dùng.`
+            ? `Đã ẩn mã ${sym} khỏi danh sách hiển thị cho khách.`
+            : `Đã hiện lại mã ${sym} cho tất cả người dùng.`
         );
       } catch (err) {
         showNotice("Lỗi kết nối khi cập nhật trạng thái ẩn.");
@@ -1295,7 +1301,9 @@
     }
 
     function matchScreenerRow(r) {
-      if (r.isHidden && !isAdmin()) return false;
+      const symUpper = String(r.symbol || "").trim().toUpperCase();
+      const isHiddenSym = r.isHidden || (state.hiddenSymbols && state.hiddenSymbols.has(symUpper));
+      if (isHiddenSym && !isAdmin()) return false;
       const valNormalized = getValuationInfo(r.symbol, r.valuation).level;
       if (state.filters.liquidity !== "ALL" && r.liquidity !== state.filters.liquidity) return false;
       if (state.filters.valuation !== "ALL" && valNormalized !== state.filters.valuation) return false;
@@ -2712,7 +2720,7 @@
             valuation: row.valuation || row.valuation_label || "Chưa có dữ liệu",
             advisorNotes: parseAdvisorNotes(row.advisor_note ?? row.note),
             locked: Boolean(row.is_locked ?? row.locked),
-            isHidden: Boolean(row.is_hidden)
+            isHidden: Boolean(row.is_hidden) || Boolean(state.hiddenSymbols && state.hiddenSymbols.has(String(row.symbol || "").trim().toUpperCase()))
           };
           if (bucket === "opportunity") opps.push(mapped);
           if (bucket === "risk") risks.push(mapped);
@@ -2759,7 +2767,27 @@
     sbClient.auth.getSession().then(({ data }) => {
       syncUserSession(data?.session?.user || null);
     });
+    async function loadHiddenSymbolsFromSupabase() {
+      try {
+        const { data, error } = await sbClient.from("hidden_symbols").select("symbol");
+        if (error || !data) return;
+        const hiddenSet = new Set(
+          data.map((r) => String(r.symbol || "").trim().toUpperCase()).filter(Boolean)
+        );
+        state.hiddenSymbols = hiddenSet;
+        for (const item of [...state.publicOpportunities, ...state.publicRisks]) {
+          if (hiddenSet.has(String(item.symbol || "").trim().toUpperCase())) {
+            item.isHidden = true;
+          }
+        }
+        renderAll();
+      } catch (err) {
+        console.warn("Không thể tải hidden_symbols:", err);
+      }
+    }
+
     loadFundamentalsFromCSV();
+    loadHiddenSymbolsFromSupabase();
     loadMarketDataFromSupabase();
     loadManualSectionsFromSupabase();
     loadPublicBookingsFromSupabase();
