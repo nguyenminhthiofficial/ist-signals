@@ -2,8 +2,8 @@ name: IST Daily Stock Screener
 
 on:
   schedule:
-    # 20:00 giờ Việt Nam (UTC+7) = 13:00 UTC, từ Thứ 2 đến Thứ 6
-    - cron: '0 13 * * 1-5'
+    # 20:17 giờ Việt Nam (UTC+7) = 13:17 UTC, từ Thứ 2 đến Thứ 6
+    - cron: '17 13 * * 1-5'
   workflow_dispatch:
 
 permissions:
