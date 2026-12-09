@@ -481,6 +481,29 @@ async function syncToSupabase(items, sessionDateDash) {
     Prefer: 'return=minimal',
   };
 
+  // Đọc danh sách mã hiện có trên screener_items để giữ lại ngày xuất hiện ban đầu (Tiếp diễn)
+  const existingMap = new Map();
+  const prevRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items?select=*`, {
+    method: 'GET',
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+    },
+  });
+  if (prevRes.ok) {
+    const prevRows = await prevRes.json();
+    for (const row of prevRows) {
+      const sym = String(row.symbol || '').trim().toUpperCase();
+      const bucket = row.bucket || 'opportunity';
+      const origDate = row.first_seen || row.appeared_date || row.session_date;
+      if (sym && origDate) {
+        existingMap.set(`${bucket}:${sym}`, origDate);
+      }
+    }
+  } else {
+    console.warn(`[Cảnh báo] Không đọc được screener_items cũ (HTTP ${prevRes.status}), sẽ coi tất cả là Mới xuất hiện.`);
+  }
+
   const delRes = await fetch(
     `${SUPABASE_URL}/rest/v1/screener_items?locked=eq.false`,
     {
@@ -494,10 +517,17 @@ async function syncToSupabase(items, sessionDateDash) {
   }
 
   if (items.length > 0) {
-    const payload = items.map((item) => ({
-      ...item,
-      session_date: sessionDateDash,
-    }));
+    const payload = items.map((item) => {
+      const sym = String(item.symbol || '').trim().toUpperCase();
+      const bucket = item.bucket || 'opportunity';
+      const prevDate = existingMap.get(`${bucket}:${sym}`);
+      return {
+        ...item,
+        appeared_date: prevDate || sessionDateDash,
+        status: prevDate ? 'Tiếp diễn' : 'Mới xuất hiện',
+        session_date: sessionDateDash,
+      };
+    });
 
     const insRes = await fetch(`${SUPABASE_URL}/rest/v1/screener_items`, {
       method: 'POST',
