@@ -334,6 +334,26 @@
     </div>
   </div>
 
+  <section aria-label="Hướng dẫn và phương pháp IST Signals" class="max-w-7xl w-full mx-auto px-4 sm:px-6 mt-8">
+    <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-4">
+      <h2 class="text-base sm:text-lg font-bold tracking-tight text-white">Hướng dẫn đọc dữ liệu &amp; Phương pháp sàng lọc IST Signals</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="rounded-xl bg-[#0B0F17] border border-[#1E293B] p-4 space-y-2">
+          <h3 class="text-sm font-semibold text-slate-100">Tiêu chí lọc kỹ thuật &amp; Phân kỳ RSI</h3>
+          <p class="text-xs leading-relaxed text-slate-400">Hệ thống tự động sàng lọc cổ phiếu trên HOSE, HNX, UPCOM dựa trên tín hiệu phân kỳ RSI dương/âm và biến động dòng tiền sau phiên để phân tách nhóm Cơ hội (Mục 1) và Cảnh báo rủi ro (Mục 2).</p>
+        </div>
+        <div class="rounded-xl bg-[#0B0F17] border border-[#1E293B] p-4 space-y-2">
+          <h3 class="text-sm font-semibold text-slate-100">Thang đo Thanh khoản &amp; Định giá</h3>
+          <p class="text-xs leading-relaxed text-slate-400">Thanh khoản được chia 5 mức từ Rất yếu đến Rất cao kèm hạn mức tham khảo; dữ liệu định giá đối chiếu cơ bản theo P/B cho nhóm tài chính (ngân hàng, chứng khoán) và P/E cho nhóm phi tài chính.</p>
+        </div>
+        <div class="rounded-xl bg-[#0B0F17] border border-[#1E293B] p-4 space-y-2">
+          <h3 class="text-sm font-semibold text-slate-100">Lịch cập nhật &amp; Nguyên tắc sử dụng</h3>
+          <p class="text-xs leading-relaxed text-slate-400">Dữ liệu lọc sau phiên cập nhật sau 20h00 (Mục 1, 2, 4, 6), tín hiệu trong phiên theo dõi realtime (Mục 3, 5). Toàn bộ thông tin chỉ phục vụ tham khảo và quản trị rủi ro, không phải khuyến nghị mua/bán hay cam kết lợi nhuận.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <footer class="bg-[#080B11] border-t border-[#1E293B] mt-12">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 text-xs text-slate-400 space-y-2.5">
       <p class="leading-relaxed max-w-4xl">
@@ -1258,15 +1278,15 @@
     function valuationBadge(level, symbol) {
       const { level: normalized, display } = getValuationInfo(symbol, level);
       const map = {
-        "Rất thấp": "bg-emerald-500/25 text-emerald-200 border-emerald-400/60",
-        "Thấp": "bg-emerald-500/10 text-emerald-300 border-emerald-500/30",
-        "Hợp lý": "bg-slate-500/15 text-slate-300 border-slate-500/40",
-        "Cao": "bg-orange-500/15 text-orange-300 border-orange-500/40",
-        "Rất cao": "bg-rose-500/25 text-rose-200 border-rose-400/60",
-        "Chưa có dữ liệu": "bg-slate-800/70 text-slate-400 border-slate-700"
+        "Rất thấp": "bg-emerald-500/15 text-emerald-300 ring-emerald-500/35",
+        "Thấp": "bg-teal-500/15 text-teal-300 ring-teal-500/30",
+        "Hợp lý": "bg-slate-500/15 text-slate-200 ring-slate-500/30",
+        "Cao": "bg-amber-500/15 text-amber-300 ring-amber-500/35",
+        "Rất cao": "bg-rose-500/15 text-rose-300 ring-rose-500/35",
+        "Chưa có dữ liệu": "bg-slate-800/80 text-slate-400 ring-slate-700/80"
       };
       const cls = map[normalized];
-      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}">${escapeHtml(display)}</span>`;
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold tracking-tight ring-1 ring-inset ${cls}">${escapeHtml(display)}</span>`;
     }
 
     function liquidityMeter(level) {
@@ -1281,13 +1301,13 @@
       const activeColor = count >= 3 ? "bg-indigo-400" : "bg-slate-400";
       const heights = ["h-1.5", "h-2", "h-2.5", "h-3", "h-3.5"];
       const bars = heights.map((h, idx) => {
-        const cls = idx < count ? activeColor : "bg-slate-700";
+        const cls = idx < count ? activeColor : "bg-slate-700/70";
         return `<i class="${h} ${cls}"></i>`;
       }).join("");
       return `
         <span class="inline-flex items-center gap-2" aria-label="Thanh khoản: ${escapeHtml(level)} (${count}/5)">
           <span class="liq-meter" aria-hidden="true">${bars}</span>
-          <span class="text-xs font-semibold text-slate-200">${escapeHtml(level)}</span>
+          <span class="text-xs font-medium text-slate-200">${escapeHtml(level)}</span>
         </span>
       `;
     }
@@ -1334,19 +1354,19 @@
       const notes = Array.isArray(r.advisorNotes) ? r.advisorNotes : [];
       const badgesHtml = notes.map((lbl) => {
         const cls = getAdvisorLabelBadgeClass(lbl);
-        return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${cls}">${escapeHtml(lbl)}</span>`;
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${cls}">${escapeHtml(lbl)}</span>`;
       }).join("");
 
       if (isAdmin()) {
         const btnText = notes.length ? "Sửa nhãn" : "+ Chọn nhãn";
         const hideBtnText = r.isHidden ? "Hiện lại" : "Ẩn";
         const hideBtnCls = r.isHidden
-          ? "px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold transition cursor-pointer"
-          : "px-2 py-0.5 rounded-md bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 text-xs font-semibold transition cursor-pointer";
+          ? "px-2.5 py-1 rounded-md bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 ring-1 ring-inset ring-emerald-500/35 text-[11px] font-semibold transition-colors cursor-pointer"
+          : "px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-rose-500/15 text-slate-300 hover:text-rose-300 ring-1 ring-inset ring-slate-700 hover:ring-rose-500/40 text-[11px] font-semibold transition-colors cursor-pointer";
         return `
           <div class="flex flex-wrap items-center justify-end md:justify-start gap-1.5">
-            ${badgesHtml || `<span class="text-xs text-slate-400 mr-1">—</span>`}
-            <button type="button" data-action="edit-advisor-labels" data-bucket="${escapeHtml(bucket)}" data-symbol="${escapeHtml(r.symbol)}" class="px-2 py-0.5 rounded-md bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold transition cursor-pointer">
+            ${badgesHtml || `<span class="text-xs text-slate-500 mr-1">—</span>`}
+            <button type="button" data-action="edit-advisor-labels" data-bucket="${escapeHtml(bucket)}" data-symbol="${escapeHtml(r.symbol)}" class="px-2.5 py-1 rounded-md bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 ring-1 ring-inset ring-indigo-500/35 text-[11px] font-semibold transition-colors cursor-pointer">
               ${btnText}
             </button>
             <button type="button" data-action="toggle-hide-screener" data-bucket="${escapeHtml(bucket)}" data-symbol="${escapeHtml(r.symbol)}" class="${hideBtnCls}">
@@ -1357,7 +1377,7 @@
       }
 
       if (!notes.length) {
-        return `<span class="text-xs text-slate-400">—</span>`;
+        return `<span class="text-xs text-slate-500">—</span>`;
       }
 
       return `<div class="flex flex-wrap items-center justify-end md:justify-start gap-1.5">${badgesHtml}</div>`;
@@ -1367,51 +1387,63 @@
       const filtered = rows.filter(matchScreenerRow);
       const limitLabel = isRisk ? "Mức giải ngân tối đa" : "Giới hạn mua";
       const bucket = isRisk ? "risk" : "opportunity";
+      const accentDotCls = isRisk ? "bg-rose-400" : "bg-emerald-400";
+      const countBadgeCls = isRisk
+        ? "bg-rose-500/10 text-rose-300 ring-rose-500/30"
+        : "bg-emerald-500/10 text-emerald-300 ring-emerald-500/30";
 
       const body = filtered.length
         ? filtered.map((r) => {
             if (r.locked && !hasPaidAccess()) {
               return `
-                <tr class="surface-hover">
-                  <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span><span class="locked-blur font-extrabold">XXX</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></span></td>
-                  <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap"><span class="locked-blur">Nội dung Trả phí</span></td>
-                  <td data-label="Thanh khoản" class="py-3.5 px-4 whitespace-nowrap">${liquidityMeter(r.liquidity)}</td>
-                  <td data-label="${limitLabel}" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num text-slate-200">${escapeHtml(r.limit)}</td>
-                  <td data-label="Định giá" class="py-3.5 px-4 whitespace-nowrap">${valuationBadge(r.valuation, r.symbol)}</td>
-                  <td data-label="Ghi chú cố vấn" class="py-3.5 px-4"><button type="button" data-action="go-tab" data-target-tab="sec8" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40 text-xs font-semibold cursor-pointer">Nâng cấp Trả phí để mở khóa</button></td>
+                <tr class="surface-hover transition-colors duration-150 hover:bg-slate-800/35">
+                  <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap align-middle"><span class="inline-flex items-center gap-1.5"><span class="locked-blur font-mono-num font-bold text-sm">XXX</span><span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold tracking-wide bg-slate-900/90 text-slate-400 ring-1 ring-inset ring-slate-700/80">${escapeHtml(r.exchange)}</span></span></td>
+                  <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap align-middle"><span class="locked-blur text-xs">Nội dung Trả phí</span></td>
+                  <td data-label="Thanh khoản" class="py-3.5 px-4 whitespace-nowrap align-middle">${liquidityMeter(r.liquidity)}</td>
+                  <td data-label="${limitLabel}" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num font-medium text-slate-200 align-middle">${escapeHtml(r.limit)}</td>
+                  <td data-label="Định giá" class="py-3.5 px-4 whitespace-nowrap align-middle">${valuationBadge(r.valuation, r.symbol)}</td>
+                  <td data-label="Ghi chú cố vấn" class="py-3.5 px-4 align-middle"><button type="button" data-action="go-tab" data-target-tab="sec8" class="inline-flex items-center px-2.5 py-1 rounded-md bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 ring-1 ring-inset ring-amber-500/35 text-xs font-semibold transition-colors cursor-pointer">Nâng cấp Trả phí để mở khóa</button></td>
                 </tr>
               `;
             }
 
-            const symCls = isRisk ? "text-rose-300" : "text-white";
+            const symCls = isRisk ? "text-rose-300" : "text-slate-50";
             const statusText = r.status === "Tiếp diễn" ? "Tiếp diễn" : "Mới xuất hiện";
-            let statusCls = "bg-emerald-500/15 text-emerald-300 border-emerald-500/40";
+            let statusCls = "bg-emerald-500/15 text-emerald-300 ring-emerald-500/35";
+            let statusDotCls = "bg-emerald-400";
             if (isRisk) {
               statusCls = statusText === "Mới xuất hiện"
-                ? "bg-rose-500/25 text-rose-200 border-rose-400/50"
-                : "bg-amber-500/15 text-amber-300 border-amber-500/40";
+                ? "bg-rose-500/20 text-rose-200 ring-rose-400/45"
+                : "bg-amber-500/15 text-amber-300 ring-amber-500/35";
+              statusDotCls = statusText === "Mới xuất hiện" ? "bg-rose-400" : "bg-amber-400";
             } else if (statusText === "Tiếp diễn") {
-              statusCls = "bg-sky-500/15 text-sky-300 border-sky-500/40";
+              statusCls = "bg-sky-500/15 text-sky-300 ring-sky-500/35";
+              statusDotCls = "bg-sky-400";
             }
 
             const appearedStr = r.appearedDate || state.sessionDate || "—";
-            const rowCls = r.isHidden ? "surface-hover transition opacity-55 bg-[#080B11]/60" : "surface-hover transition";
+            const rowCls = r.isHidden
+              ? "surface-hover transition-colors duration-150 opacity-60 bg-[#080B11]/60 hover:bg-slate-800/35"
+              : "surface-hover transition-colors duration-150 hover:bg-slate-800/35";
             const hiddenBadgeHtml = r.isHidden
-              ? `<span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40">Đang ẩn</span>`
+              ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-500/35">Đang ẩn</span>`
               : "";
 
             return `
               <tr class="${rowCls}">
                 <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap align-middle">
-                  <span>
-                    <span class="font-extrabold ${symCls}">${escapeHtml(r.symbol || "—")}</span>
-                    <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="font-mono-num font-bold tracking-tight text-sm ${symCls}">${escapeHtml(r.symbol || "—")}</span>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold tracking-wide bg-slate-900/90 text-slate-400 ring-1 ring-inset ring-slate-700/80">${escapeHtml(r.exchange)}</span>
                     ${hiddenBadgeHtml}
                   </span>
                 </td>
                 <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap align-middle">
                   <div class="inline-flex flex-col items-end md:items-start gap-1">
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusCls}">${escapeHtml(statusText)}</span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ring-1 ring-inset ${statusCls}">
+                      <span class="w-1.5 h-1.5 rounded-full ${statusDotCls}"></span>
+                      ${escapeHtml(statusText)}
+                    </span>
                     <span class="text-[11px] font-mono-num text-slate-400">Từ ${escapeHtml(appearedStr)}</span>
                   </div>
                 </td>
@@ -1422,21 +1454,25 @@
               </tr>
             `;
           }).join("")
-        : `<tr class="empty-row"><td colspan="6" class="py-8 text-center text-xs text-slate-400">Không có mã phù hợp bộ lọc.</td></tr>`;
+        : `<tr class="empty-row"><td colspan="6" class="py-12 px-4 text-center"><div class="text-xs font-medium text-slate-300">Không có mã cổ phiếu phù hợp bộ lọc.</div><div class="text-[11px] text-slate-500 mt-1">Thử điều chỉnh từ khóa tìm kiếm, thanh khoản hoặc mức định giá.</div></td></tr>`;
 
       return `
-        <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
-          <div class="pb-4 border-b border-[#1E293B]">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <h2 class="text-lg sm:text-xl font-bold text-white">${escapeHtml(title)}</h2>
-              ${sectionSessionBadge("eod")}
+        <div class="surface-card rounded-2xl border border-slate-800/90 shadow-xl shadow-black/25 p-4 sm:p-6 space-y-5">
+          <div class="pb-4 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="w-2 h-2 rounded-full ${accentDotCls} shrink-0"></span>
+                <h2 class="text-base sm:text-lg font-bold tracking-tight text-slate-50">${escapeHtml(title)}</h2>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono-num font-semibold ring-1 ring-inset ${countBadgeCls}">${filtered.length} mã</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">${escapeHtml(subtitle)}</p>
             </div>
-            <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(subtitle)}</p>
+            <div class="shrink-0">${sectionSessionBadge("eod")}</div>
           </div>
-          <div class="rounded-xl border border-[#1E293B] md:overflow-x-auto">
+          <div class="rounded-xl border border-slate-800/90 bg-[#0B0F17]/40 md:overflow-x-auto shadow-inner shadow-black/20">
             <table class="responsive-table w-full text-left border-collapse">
               <thead>
-                <tr class="bg-[#0B0F17] border-b border-[#1E293B] text-xs font-bold uppercase tracking-wider text-slate-400">
+                <tr class="bg-[#0B0F17]/95 border-b border-slate-800/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   <th class="py-3 px-4">Mã / Sàn</th>
                   <th class="py-3 px-4">Trạng thái</th>
                   <th class="py-3 px-4">Thanh khoản</th>
@@ -1445,7 +1481,7 @@
                   <th class="py-3 px-4">Ghi chú cố vấn</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-[#1E293B]/80 text-sm">${body}</tbody>
+              <tbody class="divide-y divide-slate-800/70 text-sm">${body}</tbody>
             </table>
           </div>
         </div>
