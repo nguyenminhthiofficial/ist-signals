@@ -334,6 +334,15 @@
     </div>
   </div>
 
+  <div id="chartIframeModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="Biểu đồ kỹ thuật cổ phiếu">
+    <div class="relative w-full max-w-6xl h-[92vh] sm:h-[88vh] max-h-[860px] rounded-2xl bg-[#0B0F17] border border-[#1E293B] shadow-2xl overflow-hidden">
+      <button id="closeChartIframeBtn" type="button" title="Đóng biểu đồ" aria-label="Đóng biểu đồ" class="absolute top-2.5 right-2.5 z-20 inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#111827]/95 hover:bg-slate-700 text-slate-300 hover:text-white border border-[#1E293B] text-sm font-bold transition-colors cursor-pointer">
+        ✕
+      </button>
+      <iframe id="chartIframeEl" title="Biểu đồ kỹ thuật cổ phiếu" src="about:blank" class="w-full h-full border-0 bg-[#0B0F17]"></iframe>
+    </div>
+  </div>
+
   <section aria-label="Hướng dẫn và phương pháp IST Signals" class="max-w-7xl w-full mx-auto px-4 sm:px-6 mt-8">
     <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-4">
       <h2 class="text-base sm:text-lg font-bold tracking-tight text-white">Hướng dẫn đọc dữ liệu &amp; Phương pháp sàng lọc IST Signals</h2>
@@ -1383,6 +1392,37 @@
       return `<div class="flex flex-wrap items-center justify-end md:justify-start gap-1.5">${badgesHtml}</div>`;
     }
 
+    function renderChartSymbolButton(symbol, exchange, extraCls, isRisk = false) {
+      const sym = String(symbol || "").trim();
+      if (!sym) return `<span class="${extraCls}">—</span>`;
+      const ex = String(exchange || "").trim();
+      const iconSvg = isRisk
+        ? `<svg class="w-3.5 h-3.5 opacity-70 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 7 9 13 13 9 21 17"></polyline><polyline points="15 17 21 17 21 11"></polyline></svg>`
+        : `<svg class="w-3.5 h-3.5 opacity-70 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7"></polyline><polyline points="15 7 21 7 21 13"></polyline></svg>`;
+      return `<button type="button" data-action="open-chart" data-symbol="${escapeHtml(sym)}" data-exchange="${escapeHtml(ex)}" title="Xem biểu đồ kỹ thuật ${escapeHtml(sym)}" class="inline-flex items-center gap-1 ${extraCls} hover:underline hover:text-indigo-300 transition-colors cursor-pointer"><span>${escapeHtml(sym)}</span>${iconSvg}</button>`;
+    }
+
+    function openChartIframeModal(symbol, exchange) {
+      const sym = String(symbol || "").trim().toUpperCase();
+      if (!sym) return;
+      const ex = String(exchange || "").trim().toUpperCase();
+      const modal = document.getElementById("chartIframeModal");
+      const iframe = document.getElementById("chartIframeEl");
+      if (!modal || !iframe) return;
+      iframe.src = `./chart.html?symbol=${encodeURIComponent(sym)}&exchange=${encodeURIComponent(ex)}&embed=1`;
+      modal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeChartIframeModal() {
+      const modal = document.getElementById("chartIframeModal");
+      const iframe = document.getElementById("chartIframeEl");
+      if (!modal || !iframe) return;
+      modal.classList.add("hidden");
+      iframe.src = "about:blank";
+      document.body.style.overflow = "";
+    }
+
     function renderScreenerSection(title, subtitle, rows, isRisk) {
       const filtered = rows.filter(matchScreenerRow);
       const limitLabel = isRisk ? "Mức giải ngân tối đa" : "Giới hạn mua";
@@ -1433,7 +1473,7 @@
               <tr class="${rowCls}">
                 <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap align-middle">
                   <span class="inline-flex items-center gap-1.5">
-                    <span class="font-mono-num font-bold tracking-tight text-sm ${symCls}">${escapeHtml(r.symbol || "—")}</span>
+                    ${renderChartSymbolButton(r.symbol, r.exchange, `font-mono-num font-bold tracking-tight text-sm ${symCls}`, isRisk)}
                     <span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold tracking-wide bg-slate-900/90 text-slate-400 ring-1 ring-inset ring-slate-700/80">${escapeHtml(r.exchange)}</span>
                     ${hiddenBadgeHtml}
                   </span>
@@ -1515,7 +1555,7 @@
       const body = state.publicSignals.length
         ? state.publicSignals.map((s) => `
           <tr class="surface-hover transition">
-            <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span class="font-extrabold text-white">${escapeHtml(s.symbol)}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(s.exchange)}</span></td>
+            <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap">${renderChartSymbolButton(s.symbol, s.exchange, "font-extrabold text-white")} <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(s.exchange)}</span></td>
             <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">${escapeHtml(s.action)}</span></td>
             <td data-label="Vùng tham khảo" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num text-slate-200">${escapeHtml(s.entryZone)}</td>
             <td data-label="Mục tiêu" class="py-3.5 px-4 whitespace-nowrap text-xs font-mono-num font-bold text-emerald-400">${escapeHtml(s.target)}</td>
@@ -1574,7 +1614,7 @@
       const body = rows.length
         ? rows.map((r) => `
           <tr class="surface-hover transition">
-            <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span><span class="font-extrabold text-white">${escapeHtml(r.symbol)}</span> <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></span></td>
+            <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap"><span>${renderChartSymbolButton(r.symbol, r.exchange, "font-extrabold text-white")} <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(r.exchange)}</span></span></td>
             <td data-label="Ngày mua" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.entryDate)}</td>
             <td data-label="Giá vào" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.entry)}</td>
             <td data-label="Ngày đóng" class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-300 font-mono-num">${escapeHtml(r.date)}</td>
@@ -1786,7 +1826,7 @@
               <div class="p-5 rounded-2xl bg-[#0B0F17] border border-[#1E293B] space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span class="text-base font-extrabold text-white">${escapeHtml(sc.symbol)}</span>
+                    ${renderChartSymbolButton(sc.symbol, sc.exchange, "text-base font-extrabold text-white")}
                     <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#111827] text-slate-400 border border-[#1E293B]">${escapeHtml(sc.exchange)}</span>
                   </div>
                   ${adminControls}
@@ -2291,6 +2331,12 @@
 
     function bindWorkspaceEvents() {
       const workspace = document.getElementById("mainWorkspace");
+      workspace.querySelectorAll('[data-action="open-chart"]').forEach((btn) => {
+        btn.addEventListener("click", () => {
+          openChartIframeModal(btn.dataset.symbol, btn.dataset.exchange);
+        });
+      });
+
       workspace.querySelectorAll('[data-action="go-tab"]').forEach((btn) => {
         btn.addEventListener("click", () => switchTab(btn.dataset.targetTab));
       });
@@ -2828,6 +2874,22 @@
         console.warn("Không thể tải ./fundamentals.csv:", err);
       }
     }
+
+    const closeChartBtnEl = document.getElementById("closeChartIframeBtn");
+    const chartModalEl = document.getElementById("chartIframeModal");
+    if (closeChartBtnEl) {
+      closeChartBtnEl.addEventListener("click", closeChartIframeModal);
+    }
+    if (chartModalEl) {
+      chartModalEl.addEventListener("click", (e) => {
+        if (e.target === chartModalEl) closeChartIframeModal();
+      });
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && chartModalEl && !chartModalEl.classList.contains("hidden")) {
+        closeChartIframeModal();
+      }
+    });
 
     sbClient.auth.getSession().then(({ data }) => {
       syncUserSession(data?.session?.user || null);

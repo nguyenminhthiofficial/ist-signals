@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B0F17" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <title>Biểu đồ kỹ thuật — IST Signals</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+  <style type="text/tailwindcss">
+    @layer base {
+      body {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        background-color: #0B0F17;
+        color: #F1F5F9;
+      }
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0B0F17] text-slate-100 flex flex-col">
+  <!-- Header -->
+  <header id="chartHeader" class="border-b border-[#1E293B] bg-[#0B0F17]/95 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 min-w-0 flex-wrap">
+        <a id="backToHomeBtn" href="./index.html" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111827] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-semibold text-slate-200 transition-colors shrink-0">
+          ← Về bảng tín hiệu
+        </a>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 id="symbolTitle" class="text-base sm:text-lg font-extrabold font-mono-num tracking-tight text-white">—</h1>
+          <span id="exchangeBadge" class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#111827] text-slate-400 border border-[#1E293B]">—</span>
+          <span id="valuationSlot"></span>
+        </div>
+        <div id="latestPriceSlot" class="flex items-center gap-2 text-xs font-mono-num"></div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="updatedAtText" class="hidden sm:inline text-[11px] text-slate-400 font-mono-num"></span>
+        <a id="openNewTabBtn" href="#" target="_blank" rel="noopener noreferrer" title="Mở biểu đồ ở tab mới" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <line x1="10" y1="14" x2="21" y2="3"></line>
+          </svg>
+          <span>Mở tab mới</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3.5 flex flex-col gap-3">
+    <!-- Controls Toolbar -->
+    <div class="rounded-xl bg-[#111827] border border-[#1E293B] px-3 py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+      <!-- Indicator Toggles -->
+      <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+        <button type="button" data-ind="ma20" class="ind-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer">MA20</button>
+        <button type="button" data-ind="ma50" class="ind-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer">MA50</button>
+        <button type="button" data-ind="ma200" class="ind-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer">MA200</button>
+        <button type="button" data-ind="bb" class="ind-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer">BB(20,2)</button>
+        <button type="button" data-ind="sar" class="ind-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer">SAR</button>
+        <span class="mx-1 text-slate-600 select-none">|</span>
+        <button type="button" data-ind="rsi" class="ind-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer">RSI(14)</button>
+        <button type="button" data-ind="macd" class="ind-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer">MACD</button>
+      </div>
+
+      <!-- Time Range Buttons -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" data-range="65" class="range-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer">3T</button>
+        <button type="button" data-range="130" class="range-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer">6T</button>
+        <button type="button" data-range="250" class="range-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer">1N</button>
+        <button type="button" data-range="ALL" class="range-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer">Tất cả</button>
+      </div>
+    </div>
+
+    <!-- Chart Card -->
+    <section class="flex-1 rounded-2xl bg-[#111827] border border-[#1E293B] overflow-hidden flex flex-col min-h-[460px] sm:min-h-[560px]">
+      <!-- Dynamic Legend -->
+      <div id="legendBar" class="px-3.5 py-2 border-b border-[#1E293B] bg-[#0B0F17]/60 text-[11px] sm:text-xs font-mono-num flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300">
+        <span class="text-slate-400">Đang tải dữ liệu biểu đồ...</span>
+      </div>
+
+      <!-- Empty / Error State -->
+      <div id="emptyState" class="hidden flex-1 flex flex-col items-center justify-center p-8 text-center space-y-2.5">
+        <div class="w-11 h-11 rounded-full bg-slate-800/80 border border-[#1E293B] flex items-center justify-center text-slate-400 text-lg font-bold">i</div>
+        <h2 id="emptyTitle" class="text-sm sm:text-base font-bold text-slate-100">Chưa có dữ liệu biểu đồ</h2>
+        <p id="emptyDesc" class="text-xs text-slate-400 max-w-md leading-relaxed">
+          Dữ liệu biểu đồ kỹ thuật được cập nhật định kỳ sau 20h00 mỗi ngày giao dịch.
+        </p>
+      </div>
+
+      <!-- Lightweight Charts Container -->
+      <div id="chartContainer" class="flex-1 w-full min-h-[420px] sm:min-h-[520px]"></div>
+    </section>
+  </main>
+
+  <!-- Disclaimer Footer -->
+  <footer class="border-t border-[#1E293B] bg-[#080B11] mt-auto">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+      <p>Lưu ý: Dữ liệu biểu đồ và chỉ báo kỹ thuật chỉ phục vụ mục đích tham khảo và quản trị rủi ro.</p>
+      <span class="text-slate-500 font-medium">IST Signals</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const FINANCIAL_SYMBOLS = new Set([
+        "ACB", "BID", "VCB", "CTG", "MBB", "TCB", "VPB", "STB", "HDB", "SHB", "VIB", "TPB",
+        "LPB", "MSB", "OCB", "EIB", "NAB", "BAB", "ABB", "VAB", "BVB", "KLB", "PGB", "SGB",
+        "NVB", "SSI", "VND", "VCI", "HCM", "SHS", "MBS", "VIX", "FTS", "BSI", "CTS", "AGR",
+        "BVS", "VDS", "ORS", "TVS", "APS", "IVS", "WSS", "VFS"
+      ]);
+
+      const state = {
+        symbol: "",
+        exchange: "",
+        embed: false,
+        priceUnit: "thousand_vnd",
+        updatedAt: "",
+        bars: [],
+        barByTime: new Map(),
+        ind: {
+          ma20: true,
+          ma50: false,
+          ma200: false,
+          bb: false,
+          sar: false,
+          rsi: true,
+          macd: false
+        },
+        range: "130",
+        computed: {},
+        fundamentalsMap: {},
+        chart: null,
+        series: {
+          candle: null,
+          volume: null,
+          ma20: null,
+          ma50: null,
+          ma200: null,
+          bbUpper: null,
+          bbMiddle: null,
+          bbLower: null,
+          sarUp: null,
+          sarDown: null,
+          rsi: null,
+          macdHist: null,
+          macdLine: null,
+          macdSignal: null
+        }
+      };
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function getValuationInfo(symbol) {
+        const sym = String(symbol || "").trim().toUpperCase();
+        const fund = state.fundamentalsMap[sym];
+        if (!fund) return { level: "Chưa có dữ liệu" };
+        const isFin = FINANCIAL_SYMBOLS.has(sym);
+        if (isFin && fund.pb !== null) {
+          const pb = fund.pb;
+          let level = "Rất cao";
+          if (pb < 1.0) level = "Rất thấp";
+          else if (pb < 1.4) level = "Thấp";
+          else if (pb < 2.0) level = "Hợp lý";
+          else if (pb < 2.8) level = "Cao";
+          return { level };
+        }
+        if (!isFin && fund.pe !== null) {
+          const pe = fund.pe;
+          let level = "Rất cao";
+          if (pe < 0 || pe >= 25) level = "Rất cao";
+          else if (pe < 8) level = "Rất thấp";
+          else if (pe < 12) level = "Thấp";
+          else if (pe < 18) level = "Hợp lý";
+          else level = "Cao";
+          return { level };
+        }
+        return { level: "Chưa có dữ liệu" };
+      }
+
+      function renderValuationBadge(symbol) {
+        const { level } = getValuationInfo(symbol);
+        const map = {
+          "Rất thấp": "bg-emerald-500/15 text-emerald-300 ring-emerald-500/35",
+          "Thấp": "bg-teal-500/15 text-teal-300 ring-teal-500/30",
+          "Hợp lý": "bg-slate-500/15 text-slate-200 ring-slate-500/30",
+          "Cao": "bg-amber-500/15 text-amber-300 ring-amber-500/35",
+          "Rất cao": "bg-rose-500/15 text-rose-300 ring-rose-500/35",
+          "Chưa có dữ liệu": "bg-slate-800/80 text-slate-400 ring-slate-700/80"
+        };
+        const cls = map[level] || map["Chưa có dữ liệu"];
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ring-1 ring-inset ${cls}">Định giá: ${escapeHtml(level)}</span>`;
+      }
+
+      function fmtPrice(val) {
+        if (val === null || val === undefined || !Number.isFinite(val)) return "—";
+        if (state.priceUnit === "vnd") {
+          return Math.round(val).toLocaleString("vi-VN");
+        }
+        return val.toFixed(2);
+      }
+
+      function fmtVol(val) {
+        if (val === null || val === undefined || !Number.isFinite(val)) return "—";
+        if (val >= 1e6) return (val / 1e6).toFixed(2) + "M";
+        if (val >= 1e3) return (val / 1e3).toFixed(1) + "K";
+        return String(Math.round(val));
+      }
+
+      function fmtDateVN(iso) {
+        const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || "—");
+      }
+
+      // === 7 Technical Indicators (Pure JS) ===
+      function calcSMA(bars, period) {
+        const out = [];
+        const map = new Map();
+        let sum = 0;
+        for (let i = 0; i < bars.length; i++) {
+          sum += bars[i].close;
+          if (i >= period) sum -= bars[i - period].close;
+          if (i >= period - 1) {
+            const v = sum / period;
+            out.push({ time: bars[i].time, value: v });
+            map.set(bars[i].time, v);
+          }
+        }
+        return { data: out, map };
+      }
+
+      function calcBB(bars, period, mult) {
+        const upper = [];
+        const middle = [];
+        const lower = [];
+        const map = new Map();
+        for (let i = period - 1; i < bars.length; i++) {
+          let sum = 0;
+          for (let j = i - period + 1; j <= i; j++) sum += bars[j].close;
+          const mean = sum / period;
+          let varSum = 0;
+          for (let j = i - period + 1; j <= i; j++) {
+            const d = bars[j].close - mean;
+            varSum += d * d;
+          }
+          const sd = Math.sqrt(varSum / period);
+          const u = mean + mult * sd;
+          const l = mean - mult * sd;
+          const t = bars[i].time;
+          upper.push({ time: t, value: u });
+          middle.push({ time: t, value: mean });
+          lower.push({ time: t, value: l });
+          map.set(t, { u, m: mean, l });
+        }
+        return { upper, middle, lower, map };
+      }
+
+      function calcParabolicSAR(bars, step, maxAf) {
+        const up = [];
+        const down = [];
+        const map = new Map();
+        if (bars.length < 2) return { up, down, map };
+
+        let isLong = bars[1].close >= bars[0].close;
+        let sar = isLong ? bars[0].low : bars[0].high;
+        let ep = isLong ? Math.max(bars[0].high, bars[1].high) : Math.min(bars[0].low, bars[1].low);
+        let af = step;
+
+        for (let i = 1; i < bars.length; i++) {
+          const prevLow1 = bars[i - 1].low;
+          const prevLow2 = i >= 2 ? bars[i - 2].low : prevLow1;
+          const prevHigh1 = bars[i - 1].high;
+          const prevHigh2 = i >= 2 ? bars[i - 2].high : prevHigh1;
+
+          sar = sar + af * (ep - sar);
+
+          if (isLong) {
+            sar = Math.min(sar, prevLow1, prevLow2);
+            if (bars[i].low < sar) {
+              isLong = false;
+              sar = ep;
+              ep = bars[i].low;
+              af = step;
+            } else if (bars[i].high > ep) {
+              ep = bars[i].high;
+              af = Math.min(maxAf, af + step);
+            }
+          } else {
+            sar = Math.max(sar, prevHigh1, prevHigh2);
+            if (bars[i].high > sar) {
+              isLong = true;
+              sar = ep;
+              ep = bars[i].high;
+              af = step;
+            } else if (bars[i].low < ep) {
+              ep = bars[i].low;
+              af = Math.min(maxAf, af + step);
+            }
+          }
+
+          const t = bars[i].time;
+          if (isLong) {
+            up.push({ time: t, value: sar });
+          } else {
+            down.push({ time: t, value: sar });
+          }
+          map.set(t, { value: sar, isLong });
+        }
+        return { up, down, map };
+      }
+
+      // Wilder's Smoothed RSI (RMA)
+      function calcWilderRSI(bars, period) {
+        const out = [];
+        const map = new Map();
+        if (bars.length <= period) return { data: out, map };
+
+        let gainSum = 0;
+        let lossSum = 0;
+        for (let i = 1; i <= period; i++) {
+          const diff = bars[i].close - bars[i - 1].close;
+          if (diff >= 0) gainSum += diff;
+          else lossSum += -diff;
+        }
+
+        let avgGain = gainSum / period;
+        let avgLoss = lossSum / period;
+
+        const firstRsi = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+        out.push({ time: bars[period].time, value: firstRsi });
+        map.set(bars[period].time, firstRsi);
+
+        for (let i = period + 1; i < bars.length; i++) {
+          const diff = bars[i].close - bars[i - 1].close;
+          const gain = diff > 0 ? diff : 0;
+          const loss = diff < 0 ? -diff : 0;
+          avgGain = (avgGain * (period - 1) + gain) / period;
+          avgLoss = (avgLoss * (period - 1) + loss) / period;
+          const rsi = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+          out.push({ time: bars[i].time, value: rsi });
+          map.set(bars[i].time, rsi);
+        }
+        return { data: out, map };
+      }
+
+      function calcEMAValues(values, period) {
+        const res = new Array(values.length).fill(null);
+        if (values.length < period) return res;
+        let sum = 0;
+        for (let i = 0; i < period; i++) sum += values[i];
+        let ema = sum / period;
+        res[period - 1] = ema;
+        const k = 2 / (period + 1);
+        for (let i = period; i < values.length; i++) {
+          ema = (values[i] - ema) * k + ema;
+          res[i] = ema;
+        }
+        return res;
+      }
+
+      function calcMACD(bars, fast, slow, signalPeriod) {
+        const closes = bars.map((b) => b.close);
+        const emaFast = calcEMAValues(closes, fast);
+        const emaSlow = calcEMAValues(closes, slow);
+
+        const macdRaw = [];
+        const macdTimes = [];
+        const macdLine = [];
+        const signalLine = [];
+        const hist = [];
+        const map = new Map();
+
+        for (let i = 0; i < bars.length; i++) {
+          if (emaFast[i] !== null && emaSlow[i] !== null) {
+            const m = emaFast[i] - emaSlow[i];
+            macdRaw.push(m);
+            macdTimes.push(bars[i].time);
+            macdLine.push({ time: bars[i].time, value: m });
+          }
+        }
+
+        const sigArr = calcEMAValues(macdRaw, signalPeriod);
+        for (let i = 0; i < macdRaw.length; i++) {
+          const t = macdTimes[i];
+          const m = macdRaw[i];
+          const s = sigArr[i];
+          if (s !== null) {
+            const h = m - s;
+            signalLine.push({ time: t, value: s });
+            hist.push({
+              time: t,
+              value: h,
+              color: h >= 0 ? "rgba(16, 185, 129, 0.75)" : "rgba(239, 68, 68, 0.75)"
+            });
+            map.set(t, { m, s, h });
+          } else {
+            map.set(t, { m, s: null, h: null });
+          }
+        }
+        return { macdLine, signalLine, hist, map };
+      }
+
+      function computeAllIndicators() {
+        const bars = state.bars;
+        state.computed = {
+          ma20: calcSMA(bars, 20),
+          ma50: calcSMA(bars, 50),
+          ma200: calcSMA(bars, 200),
+          bb: calcBB(bars, 20, 2),
+          sar: calcParabolicSAR(bars, 0.02, 0.2),
+          rsi: calcWilderRSI(bars, 14),
+          macd: calcMACD(bars, 12, 26, 9)
+        };
+      }
+
+      function updateToggleButtonsUI() {
+        const activeColors = {
+          ma20: "bg-amber-500/20 text-amber-300 border-amber-500/50",
+          ma50: "bg-sky-500/20 text-sky-300 border-sky-500/50",
+          ma200: "bg-purple-500/20 text-purple-300 border-purple-500/50",
+          bb: "bg-blue-500/20 text-blue-300 border-blue-500/50",
+          sar: "bg-emerald-500/20 text-emerald-300 border-emerald-500/50",
+          rsi: "bg-indigo-600 text-white border-indigo-500",
+          macd: "bg-indigo-600 text-white border-indigo-500"
+        };
+        const inactiveCls = "bg-[#0B0F17] text-slate-400 border-[#1E293B] hover:text-slate-200 hover:border-slate-600";
+
+        document.querySelectorAll(".ind-btn").forEach((btn) => {
+          const key = btn.dataset.ind;
+          const isOn = Boolean(state.ind[key]);
+          btn.className = `ind-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${isOn ? activeColors[key] : inactiveCls}`;
+        });
+
+        document.querySelectorAll(".range-btn").forEach((btn) => {
+          const isOn = btn.dataset.range === state.range;
+          btn.className = `range-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+            isOn
+              ? "bg-indigo-600 text-white border-indigo-500"
+              : "bg-[#0B0F17] text-slate-400 border-[#1E293B] hover:text-slate-200 hover:border-slate-600"
+          }`;
+        });
+      }
+
+      function updateLegend(timeKey) {
+        const bar = (timeKey && state.barByTime.get(timeKey)) || state.bars[state.bars.length - 1];
+        const el = document.getElementById("legendBar");
+        if (!bar) {
+          el.innerHTML = `<span class="text-slate-400">Không có dữ liệu nến.</span>`;
+          return;
+        }
+        const t = bar.time;
+        const isUp = bar.close >= bar.open;
+        const cCls = isUp ? "text-emerald-400" : "text-rose-400";
+
+        const parts = [
+          `<span class="text-slate-400">${fmtDateVN(t)}</span>`,
+          `<span>O <strong class="${cCls}">${fmtPrice(bar.open)}</strong></span>`,
+          `<span>H <strong class="${cCls}">${fmtPrice(bar.high)}</strong></span>`,
+          `<span>L <strong class="${cCls}">${fmtPrice(bar.low)}</strong></span>`,
+          `<span>C <strong class="${cCls}">${fmtPrice(bar.close)}</strong></span>`,
+          `<span class="text-slate-400">Vol <strong class="text-slate-200">${fmtVol(bar.volume)}</strong></span>`
+        ];
+
+        const cmp = state.computed;
+        if (state.ind.ma20 && cmp.ma20?.map.has(t)) {
+          parts.push(`<span class="text-amber-400">MA20: ${fmtPrice(cmp.ma20.map.get(t))}</span>`);
+        }
+        if (state.ind.ma50 && cmp.ma50?.map.has(t)) {
+          parts.push(`<span class="text-sky-400">MA50: ${fmtPrice(cmp.ma50.map.get(t))}</span>`);
+        }
+        if (state.ind.ma200 && cmp.ma200?.map.has(t)) {
+          parts.push(`<span class="text-purple-400">MA200: ${fmtPrice(cmp.ma200.map.get(t))}</span>`);
+        }
+        if (state.ind.bb && cmp.bb?.map.has(t)) {
+          const b = cmp.bb.map.get(t);
+          parts.push(`<span class="text-blue-400">BB: ${fmtPrice(b.u)} / ${fmtPrice(b.l)}</span>`);
+        }
+        if (state.ind.sar && cmp.sar?.map.has(t)) {
+          const s = cmp.sar.map.get(t);
+          const sCls = s.isLong ? "text-emerald-400" : "text-pink-400";
+          parts.push(`<span class="${sCls}">SAR: ${fmtPrice(s.value)}</span>`);
+        }
+        if (state.ind.rsi && cmp.rsi?.map.has(t)) {
+          parts.push(`<span class="text-indigo-300">RSI(14): ${cmp.rsi.map.get(t).toFixed(2)}</span>`);
+        }
+        if (state.ind.macd && cmp.macd?.map.has(t)) {
+          const mc = cmp.macd.map.get(t);
+          const sText = mc.s !== null ? mc.s.toFixed(2) : "—";
+          const hText = mc.h !== null ? mc.h.toFixed(2) : "—";
+          parts.push(`<span class="text-cyan-300">MACD: ${mc.m.toFixed(2)} / ${sText} (${hText})</span>`);
+        }
+
+        el.innerHTML = parts.join("");
+      }
+
+      function applyTimeRange(rangeKey) {
+        state.range = rangeKey;
+        updateToggleButtonsUI();
+        if (!state.chart || !state.bars.length) return;
+        const total = state.bars.length;
+        if (rangeKey === "ALL") {
+          state.chart.timeScale().fitContent();
+          return;
+        }
+        const count = Number(rangeKey) || 130;
+        const from = Math.max(0, total - count);
+        state.chart.timeScale().setVisibleLogicalRange({ from, to: total + 2 });
+      }
+
+      function syncOverlayVisibility() {
+        const s = state.series;
+        if (!s.candle) return;
+        if (s.ma20) s.ma20.applyOptions({ visible: state.ind.ma20 });
+        if (s.ma50) s.ma50.applyOptions({ visible: state.ind.ma50 });
+        if (s.ma200) s.ma200.applyOptions({ visible: state.ind.ma200 });
+        if (s.bbUpper) s.bbUpper.applyOptions({ visible: state.ind.bb });
+        if (s.bbLower) s.bbLower.applyOptions({ visible: state.ind.bb });
+        if (s.bbMiddle) s.bbMiddle.applyOptions({ visible: state.ind.bb && !state.ind.ma20 });
+        if (s.sarUp) s.sarUp.applyOptions({ visible: state.ind.sar });
+        if (s.sarDown) s.sarDown.applyOptions({ visible: state.ind.sar });
+      }
+
+      function rebuildSubPanes() {
+        if (!state.chart) return;
+        const chart = state.chart;
+        const savedRange = chart.timeScale().getVisibleLogicalRange();
+
+        // Remove existing sub-pane series cleanly
+        ["macdHist", "macdLine", "macdSignal", "rsi"].forEach((key) => {
+          if (state.series[key]) {
+            try {
+              chart.removeSeries(state.series[key]);
+            } catch (_) {}
+            state.series[key] = null;
+          }
+        });
+
+        let nextPane = 1;
+
+        if (state.ind.rsi) {
+          const rsiPane = nextPane++;
+          const rsiSeries = chart.addSeries(
+            LightweightCharts.LineSeries,
+            {
+              color: "#818CF8",
+              lineWidth: 2,
+              priceLineVisible: false,
+              lastValueVisible: true,
+              title: "RSI(14)"
+            },
+            rsiPane
+          );
+          rsiSeries.setData(state.computed.rsi.data);
+          rsiSeries.createPriceLine({
+            price: 70,
+            color: "rgba(239, 68, 68, 0.55)",
+            lineWidth: 1,
+            lineStyle: LightweightCharts.LineStyle.Dashed,
+            axisLabelVisible: true,
+            title: "70"
+          });
+          rsiSeries.createPriceLine({
+            price: 30,
+            color: "rgba(16, 185, 129, 0.55)",
+            lineWidth: 1,
+            lineStyle: LightweightCharts.LineStyle.Dashed,
+            axisLabelVisible: true,
+            title: "30"
+          });
+          state.series.rsi = rsiSeries;
+        }
+
+        if (state.ind.macd) {
+          const macdPane = nextPane++;
+          const histSeries = chart.addSeries(
+            LightweightCharts.HistogramSeries,
+            {
+              priceLineVisible: false,
+              lastValueVisible: false
+            },
+            macdPane
+          );
+          histSeries.setData(state.computed.macd.hist);
+
+          const macdLine = chart.addSeries(
+            LightweightCharts.LineSeries,
+            {
+              color: "#38BDF8",
+              lineWidth: 1.5,
+              priceLineVisible: false,
+              lastValueVisible: true,
+              title: "MACD"
+            },
+            macdPane
+          );
+          macdLine.setData(state.computed.macd.macdLine);
+
+          const sigLine = chart.addSeries(
+            LightweightCharts.LineSeries,
+            {
+              color: "#F59E0B",
+              lineWidth: 1.5,
+              priceLineVisible: false,
+              lastValueVisible: false,
+              title: "Signal"
+            },
+            macdPane
+          );
+          sigLine.setData(state.computed.macd.signalLine);
+
+          state.series.macdHist = histSeries;
+          state.series.macdLine = macdLine;
+          state.series.macdSignal = sigLine;
+        }
+
+        // Balance pane heights cleanly
+        try {
+          const panes = chart.panes();
+          if (panes.length === 1) {
+            panes[0].setStretchFactor(1);
+          } else if (panes.length === 2) {
+            panes[0].setStretchFactor(0.74);
+            panes[1].setStretchFactor(0.26);
+          } else if (panes.length >= 3) {
+            panes[0].setStretchFactor(0.58);
+            panes[1].setStretchFactor(0.21);
+            panes[2].setStretchFactor(0.21);
+          }
+        } catch (_) {}
+
+        if (savedRange) {
+          chart.timeScale().setVisibleLogicalRange(savedRange);
+          requestAnimationFrame(() => {
+            if (state.chart) state.chart.timeScale().setVisibleLogicalRange(savedRange);
+          });
+        }
+      }
+
+      function initChart() {
+        const container = document.getElementById("chartContainer");
+        container.innerHTML = "";
+
+        const priceFormat = state.priceUnit === "vnd"
+          ? { type: "price", precision: 0, minMove: 10 }
+          : { type: "price", precision: 2, minMove: 0.01 };
+
+        const chart = LightweightCharts.createChart(container, {
+          width: container.clientWidth || 640,
+          height: container.clientHeight || 500,
+          layout: {
+            background: { type: LightweightCharts.ColorType.Solid, color: "#111827" },
+            textColor: "#94A3B8",
+            fontFamily: "'Inter', sans-serif",
+            fontSize: 11,
+            panes: {
+              separatorColor: "#1E293B",
+              separatorHoverColor: "#334155",
+              enableResize: true
+            }
+          },
+          grid: {
+            vertLines: { color: "rgba(30, 41, 59, 0.55)" },
+            horzLines: { color: "rgba(30, 41, 59, 0.55)" }
+          },
+          crosshair: {
+            mode: LightweightCharts.CrosshairMode.Normal,
+            vertLine: { color: "rgba(148, 163, 184, 0.45)", labelBackgroundColor: "#1E293B" },
+            horzLine: { color: "rgba(148, 163, 184, 0.45)", labelBackgroundColor: "#1E293B" }
+          },
+          rightPriceScale: {
+            borderColor: "#1E293B",
+            scaleMargins: { top: 0.08, bottom: 0.22 }
+          },
+          timeScale: {
+            borderColor: "#1E293B",
+            timeVisible: false,
+            rightOffset: 3,
+            minBarSpacing: 2
+          }
+        });
+
+        state.chart = chart;
+
+        // Pane 0: Candlestick
+        const candleSeries = chart.addSeries(
+          LightweightCharts.CandlestickSeries,
+          {
+            upColor: "#10B981",
+            downColor: "#EF4444",
+            borderUpColor: "#10B981",
+            borderDownColor: "#EF4444",
+            wickUpColor: "#10B981",
+            wickDownColor: "#EF4444",
+            priceFormat
+          },
+          0
+        );
+        candleSeries.setData(
+          state.bars.map((b) => ({
+            time: b.time,
+            open: b.open,
+            high: b.high,
+            low: b.low,
+            close: b.close
+          }))
+        );
+        state.series.candle = candleSeries;
+
+        // Pane 0: Volume Histogram (bottom 20%)
+        const volSeries = chart.addSeries(
+          LightweightCharts.HistogramSeries,
+          {
+            priceFormat: { type: "volume" },
+            priceScaleId: "",
+            priceLineVisible: false,
+            lastValueVisible: false
+          },
+          0
+        );
+        volSeries.priceScale().applyOptions({
+          scaleMargins: { top: 0.80, bottom: 0 }
+        });
+        volSeries.setData(
+          state.bars.map((b) => ({
+            time: b.time,
+            value: b.volume,
+            color: b.close >= b.open ? "rgba(16, 185, 129, 0.28)" : "rgba(239, 68, 68, 0.28)"
+          }))
+        );
+        state.series.volume = volSeries;
+
+        // Pane 0: Overlays (MA20, MA50, MA200, BB, SAR)
+        const addOverlayLine = (data, color, extraOpts = {}) => {
+          const ls = chart.addSeries(
+            LightweightCharts.LineSeries,
+            Object.assign(
+              {
+                color,
+                lineWidth: 1.5,
+                priceLineVisible: false,
+                lastValueVisible: false,
+                crosshairMarkerVisible: false,
+                priceFormat
+              },
+              extraOpts
+            ),
+            0
+          );
+          ls.setData(data);
+          return ls;
+        };
+
+        state.series.ma20 = addOverlayLine(state.computed.ma20.data, "#F59E0B");
+        state.series.ma50 = addOverlayLine(state.computed.ma50.data, "#38BDF8");
+        state.series.ma200 = addOverlayLine(state.computed.ma200.data, "#A855F7");
+
+        state.series.bbUpper = addOverlayLine(state.computed.bb.upper, "#60A5FA", { lineWidth: 1 });
+        state.series.bbLower = addOverlayLine(state.computed.bb.lower, "#60A5FA", { lineWidth: 1 });
+        state.series.bbMiddle = addOverlayLine(state.computed.bb.middle, "#93C5FD", {
+          lineWidth: 1,
+          lineStyle: LightweightCharts.LineStyle.Dashed
+        });
+
+        state.series.sarUp = addOverlayLine(state.computed.sar.up, "#34D399", {
+          lineVisible: false,
+          pointMarkersVisible: true,
+          pointMarkersRadius: 2.5
+        });
+        state.series.sarDown = addOverlayLine(state.computed.sar.down, "#F472B6", {
+          lineVisible: false,
+          pointMarkersVisible: true,
+          pointMarkersRadius: 2.5
+        });
+
+        syncOverlayVisibility();
+        rebuildSubPanes();
+        applyTimeRange(state.range);
+        updateLegend(null);
+
+        chart.subscribeCrosshairMove((param) => {
+          if (!param || !param.time) {
+            updateLegend(null);
+            return;
+          }
+          updateLegend(String(param.time));
+        });
+
+        const ro = new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            const { width, height } = entry.contentRect;
+            if (width > 0 && height > 0 && state.chart) {
+              state.chart.applyOptions({ width: Math.floor(width), height: Math.floor(height) });
+            }
+          }
+        });
+        ro.observe(container);
+      }
+
+      async function loadFundamentals() {
+        try {
+          const res = await fetch("./fundamentals.csv", { cache: "no-store" });
+          if (!res.ok) return;
+          const text = await res.text();
+          const lines = text.trim().split(/\r?\n/);
+          if (lines.length < 2) return;
+          const headers = lines[0].split(",").map((h) => h.trim());
+          const symIdx = headers.indexOf("symbol");
+          const peIdx = headers.indexOf("pe");
+          const pbIdx = headers.indexOf("pb");
+          if (symIdx === -1) return;
+          const map = {};
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(",");
+            const sym = (cols[symIdx] || "").trim().toUpperCase();
+            if (!sym) continue;
+            const peRaw = peIdx !== -1 ? (cols[peIdx] || "").trim() : "";
+            const pbRaw = pbIdx !== -1 ? (cols[pbIdx] || "").trim() : "";
+            const pe = peRaw !== "" && Number.isFinite(Number(peRaw)) ? Number(peRaw) : null;
+            const pb = pbRaw !== "" && Number.isFinite(Number(pbRaw)) ? Number(pbRaw) : null;
+            map[sym] = { pe, pb };
+          }
+          state.fundamentalsMap = map;
+        } catch (_) {}
+      }
+
+      function showEmptyState(title, desc) {
+        document.getElementById("chartContainer").classList.add("hidden");
+        document.getElementById("legendBar").classList.add("hidden");
+        const box = document.getElementById("emptyState");
+        box.classList.remove("hidden");
+        document.getElementById("emptyTitle").textContent = title;
+        document.getElementById("emptyDesc").textContent = desc;
+      }
+
+      function renderHeaderInfo() {
+        document.title = `${state.symbol || "Biểu đồ"} — IST Signals`;
+        document.getElementById("symbolTitle").textContent = state.symbol || "—";
+        document.getElementById("exchangeBadge").textContent = state.exchange || "HOSE";
+        document.getElementById("valuationSlot").innerHTML = state.symbol ? renderValuationBadge(state.symbol) : "";
+
+        if (state.updatedAt) {
+          document.getElementById("updatedAtText").textContent = `Cập nhật: ${state.updatedAt}`;
+        }
+
+        const priceSlot = document.getElementById("latestPriceSlot");
+        if (state.bars.length) {
+          const last = state.bars[state.bars.length - 1];
+          const prev = state.bars.length > 1 ? state.bars[state.bars.length - 2] : last;
+          const diff = last.close - prev.close;
+          const pct = prev.close ? (diff / prev.close) * 100 : 0;
+          const cls = diff > 0 ? "text-emerald-400" : (diff < 0 ? "text-rose-400" : "text-amber-300");
+          const sign = diff > 0 ? "+" : "";
+          const unitNote = state.priceUnit === "thousand_vnd" ? "nghìn đ" : "đ";
+          priceSlot.innerHTML = `
+            <span class="text-sm sm:text-base font-bold ${cls}">${fmtPrice(last.close)}</span>
+            <span class="text-[11px] font-semibold ${cls}">${sign}${diff.toFixed(2)} (${sign}${pct.toFixed(2)}%)</span>
+            <span class="hidden sm:inline text-[11px] text-slate-500">(${unitNote})</span>
+          `;
+        } else {
+          priceSlot.innerHTML = "";
+        }
+      }
+
+      async function bootstrap() {
+        const params = new URLSearchParams(window.location.search);
+        state.symbol = (params.get("symbol") || "").trim().toUpperCase();
+        state.exchange = (params.get("exchange") || "").trim().toUpperCase();
+        state.embed = params.get("embed") === "1";
+
+        if (state.embed) {
+          document.getElementById("chartHeader").classList.add("pr-12");
+          document.getElementById("backToHomeBtn").classList.add("hidden");
+          const newTabBtn = document.getElementById("openNewTabBtn");
+          const cleanParams = new URLSearchParams();
+          if (state.symbol) cleanParams.set("symbol", state.symbol);
+          if (state.exchange) cleanParams.set("exchange", state.exchange);
+          newTabBtn.href = `./chart.html?${cleanParams.toString()}`;
+          newTabBtn.classList.remove("hidden");
+        }
+
+        // Wire indicator & range buttons
+        document.querySelectorAll(".ind-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const key = btn.dataset.ind;
+            state.ind[key] = !state.ind[key];
+            updateToggleButtonsUI();
+            if (key === "rsi" || key === "macd") {
+              rebuildSubPanes();
+            } else {
+              syncOverlayVisibility();
+            }
+            updateLegend(null);
+          });
+        });
+
+        document.querySelectorAll(".range-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            applyTimeRange(btn.dataset.range);
+          });
+        });
+
+        updateToggleButtonsUI();
+
+        await loadFundamentals();
+
+        let chartJson = null;
+        try {
+          const res = await fetch("./charts_data.json", { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          chartJson = await res.json();
+        } catch (err) {
+          renderHeaderInfo();
+          showEmptyState(
+            "Không thể tải dữ liệu biểu đồ",
+            "Không đọc được tệp ./charts_data.json. Hãy mở qua web server cục bộ (python -m http.server) hoặc GitHub Pages."
+          );
+          return;
+        }
+
+        state.updatedAt = chartJson.updated_at || "";
+        state.priceUnit = chartJson.price_unit || "thousand_vnd";
+        const symbolsObj = chartJson.symbols || {};
+
+        if (!state.symbol) {
+          const firstKey = Object.keys(symbolsObj)[0] || "";
+          state.symbol = firstKey;
+        }
+
+        const entry = symbolsObj[state.symbol];
+        if (!entry || !Array.isArray(entry.ohlcv) || !entry.ohlcv.length) {
+          renderHeaderInfo();
+          showEmptyState(
+            `Chưa có dữ liệu biểu đồ cho mã ${state.symbol || "này"}`,
+            "Mã này có thể mới được cập nhật trong phiên. Dữ liệu biểu đồ kỹ thuật được đồng bộ định kỳ sau 20h00 mỗi ngày giao dịch."
+          );
+          return;
+        }
+
+        if (!state.exchange) {
+          state.exchange = entry.exchange || "HOSE";
+        }
+
+        state.bars = entry.ohlcv.map((row) => ({
+          time: row[0],
+          open: Number(row[1]),
+          high: Number(row[2]),
+          low: Number(row[3]),
+          close: Number(row[4]),
+          volume: Number(row[5] || 0)
+        }));
+        state.barByTime = new Map(state.bars.map((b) => [b.time, b]));
+
+        computeAllIndicators();
+        renderHeaderInfo();
+        initChart();
+      }
+
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>
