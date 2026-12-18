@@ -1,0 +1,6 @@
+# Kho gói chính thức cho Vnstock thế hệ 6 (vnstock 6.x không phát hành trên PyPI công khai)
+--extra-index-url https://vnstocks.com/api/packages
+
+vnstock==6.0.2
+vnstock-oapi==0.1.3
+pandas>=2.0,<4
