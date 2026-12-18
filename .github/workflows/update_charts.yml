@@ -1,0 +1,87 @@
+name: IST Daily Chart Updater
+
+env:
+  TZ: Asia/Ho_Chi_Minh
+
+on:
+  # 1. Chạy tay thủ công từ tab Actions trên GitHub
+  workflow_dispatch:
+  # 2. Tự động chạy sau khi workflow lọc cổ phiếu hoàn tất thành công
+  workflow_run:
+    workflows: ["IST Daily Stock Screener"]
+    types: [completed]
+  # 3. Lịch chạy cố định: 21:30 giờ Việt Nam (UTC+7) = 14:30 UTC, Thứ 2 đến Thứ 6
+  schedule:
+    - cron: '30 14 * * 1-5'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-charts-data
+  cancel-in-progress: false
+
+jobs:
+  update-charts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Chỉ chạy khi được kích hoạt bằng tay/lịch, hoặc khi workflow_run kết thúc thành công
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Cần tạo Secret GH_PAT (Personal Access Token có quyền Contents: Read and write)
+          # để lệnh git push tự động kích hoạt GitHub Pages (pages-build-deployment).
+          # Nếu chưa có GH_PAT, workflow sẽ fallback về github.token (push được nhưng không tự rebuild Pages).
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: requirements_charts.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements_charts.txt
+
+      - name: Fetch chart data
+        env:
+          # Bắt buộc: Khóa Open API của FHSC cho vnstock-oapi (cài đặt trong GitHub Secrets)
+          FHSC_API_KEY: ${{ secrets.FHSC_API_KEY }}
+        run: python fetch_charts.py
+
+      - name: Validate charts_data.json
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("charts_data.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          symbols = data.get("symbols", {})
+          assert isinstance(symbols, dict) and len(symbols) > 0, "charts_data.json has no symbols"
+          print(
+              f"Validated charts_data.json: {len(symbols)} symbols, "
+              f"updated_at={data.get('updated_at')}, price_unit={data.get('price_unit')}"
+          )
+          PY
+
+      - name: Commit and push charts_data.json if changed
+        run: |
+          if git diff --quiet charts_data.json; then
+            echo "No changes to charts_data.json; skipping commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add charts_data.json
+          git commit -m "chore: update charts_data.json"
+          git pull --rebase origin main
+          git push
