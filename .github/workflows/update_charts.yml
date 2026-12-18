@@ -24,7 +24,7 @@ concurrency:
 jobs:
   update-charts:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     # Chỉ chạy khi được kích hoạt bằng tay/lịch, hoặc khi workflow_run kết thúc thành công
     if: >-
       github.event_name != 'workflow_run' ||
@@ -39,49 +39,40 @@ jobs:
           # Nếu chưa có GH_PAT, workflow sẽ fallback về github.token (push được nhưng không tự rebuild Pages).
           token: ${{ secrets.GH_PAT || github.token }}
 
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          python-version: '3.11'
-          cache: 'pip'
-          cache-dependency-path: requirements_charts.txt
+          node-version: '20'
 
-      - name: Install Python dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements_charts.txt
-
-      - name: Fetch chart data
+      - name: Fetch chart data via SSI API v3
         env:
-          # Bắt buộc: Khóa Open API của FHSC cho vnstock-oapi (cài đặt trong GitHub Secrets)
-          FHSC_API_KEY: ${{ secrets.FHSC_API_KEY }}
-        run: python fetch_charts.py
+          SSI_API_KEY: ${{ secrets.SSI_API_KEY }}
+          SSI_API_SECRET: ${{ secrets.SSI_API_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node fetch-charts.js
 
       - name: Validate charts_data.json
         run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-
-          path = Path("charts_data.json")
-          data = json.loads(path.read_text(encoding="utf-8"))
-          symbols = data.get("symbols", {})
-          assert isinstance(symbols, dict) and len(symbols) > 0, "charts_data.json has no symbols"
-          print(
-              f"Validated charts_data.json: {len(symbols)} symbols, "
-              f"updated_at={data.get('updated_at')}, price_unit={data.get('price_unit')}"
-          )
-          PY
+          node -e '
+            const fs = require("fs");
+            const d = JSON.parse(fs.readFileSync("charts_data.json", "utf8"));
+            const count = Object.keys(d.symbols || {}).length;
+            if (count <= 0) {
+              throw new Error("charts_data.json has no symbols");
+            }
+            console.log(`Validated charts_data.json: ${count} symbols, updated_at=${d.updated_at}, price_unit=${d.price_unit}`);
+          '
 
       - name: Commit and push charts_data.json if changed
         run: |
-          if git diff --quiet charts_data.json; then
+          if [ -n "$(git status --porcelain charts_data.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add charts_data.json
+            git commit -m "chore: update charts_data.json"
+            git pull --rebase origin main
+            git push
+          else
             echo "No changes to charts_data.json; skipping commit."
-            exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add charts_data.json
-          git commit -m "chore: update charts_data.json"
-          git pull --rebase origin main
-          git push
