@@ -41,12 +41,16 @@
       color: var(--text);
       line-height: 1.5;
       min-height: 100vh;
+      display: flex;
+      flex-direction: column;
     }
 
     .container {
       max-width: 1200px;
+      width: 100%;
       margin: 0 auto;
       padding: 20px 16px 40px;
+      flex: 1;
     }
 
     .topbar {
@@ -230,6 +234,30 @@
       font-size: 14px;
     }
 
+    .site-footer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      margin-top: auto;
+    }
+
+    .site-footer-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .site-footer-inner strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
     @media (max-width: 640px) {
       .header h1 { font-size: 20px; }
       .controls { flex-direction: column; align-items: stretch; }
@@ -275,6 +303,13 @@
       </table>
     </div>
   </div>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <p><strong>Miễn trừ trách nhiệm:</strong> Đầu tư chứng khoán có rủi ro, thông tin mang tính tham khảo, không phải lời khuyên mua/bán.</p>
+      <span>IST • Tín hiệu thị trường</span>
+    </div>
+  </footer>
 
   <script>
     const state = {
