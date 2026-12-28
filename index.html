@@ -11,7 +11,7 @@
   <meta property="og:url" content="https://istsignals.ap.vn/" />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://istsignals.ap.vn/logo.png" />
-  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="icon" type="image/png" href="./favicon.png" />
   <title>IST Signals — Tín hiệu thị trường</title>
   <script src="https://cdn.tailwindcss.com"></script>
 <style type="text/tailwindcss">
@@ -28,6 +28,17 @@
 }
 </style>
 <style>
+:where(.hidden) {
+  display: none;
+}
+
+.header-brand-logo {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  object-fit: cover;
+}
+
 .font-mono-num {
   font-family: 'JetBrains Mono', monospace;
   font-variant-numeric: tabular-nums;
@@ -226,7 +237,7 @@
       <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-3.5 pb-3 md:pb-0">
         <div class="flex flex-row flex-wrap items-center justify-between gap-2.5">
           <div class="flex items-center gap-3 flex-wrap">
-            <img src="./logo.png" alt="Logo Tín hiệu thị trường" class="w-9 h-9 rounded-full object-cover scale-110 border border-[#2A3548] shrink-0 select-none" />
+            <img src="./logo-web.png" width="36" height="36" alt="Logo Tín hiệu thị trường" class="header-brand-logo w-9 h-9 rounded-full object-cover border border-[#2A3548] shrink-0 select-none" />
             <h1 class="text-base sm:text-lg font-extrabold text-white tracking-tight">
               Tín hiệu thị trường
             </h1>
@@ -2916,11 +2927,18 @@
 
     const SUPABASE_URL = "https://qcysiyycrmwsxfztljdj.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_vlLbNTBR_IXLqEWJoLB6pw_4-ZgB0J2";
-    const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    const sbClient = (window.supabase && typeof window.supabase.createClient === "function")
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+      : null;
 
     document.getElementById("googleAuthBtn").addEventListener("click", async () => {
       const errBox = document.getElementById("authErrorMsg");
       errBox.classList.add("hidden");
+      if (!sbClient) {
+        errBox.textContent = "Chưa tải được dịch vụ xác thực. Vui lòng kiểm tra kết nối mạng và tải lại trang.";
+        errBox.classList.remove("hidden");
+        return;
+      }
       const redirectTo = window.location.origin + window.location.pathname;
       const { error } = await sbClient.auth.signInWithOAuth({
         provider: "google",
@@ -2933,7 +2951,7 @@
     });
 
     async function loadAdminSubmissionsFromSupabase(notify = false) {
-      if (!isAdmin()) {
+      if (!sbClient || !isAdmin()) {
         state.adminRestructureRequests = [];
         state.adminBookings = [];
         return;
@@ -2979,18 +2997,20 @@
       }
       state.userLabel = user.email || user.phone || user.user_metadata?.full_name || "Thành viên";
       state.role = "free";
-      try {
-        const { data: profile } = await sbClient
-          .from("user_profiles")
-          .select("role")
-          .or(`id.eq.${user.id},user_id.eq.${user.id}`)
-          .limit(1)
-          .maybeSingle();
-        const rawRole = (profile?.role || "").toLowerCase();
-        if (rawRole === "paid" || rawRole === "admin") {
-          state.role = rawRole;
-        }
-      } catch (_) {}
+      if (sbClient) {
+        try {
+          const { data: profile } = await sbClient
+            .from("user_profiles")
+            .select("role")
+            .or(`id.eq.${user.id},user_id.eq.${user.id}`)
+            .limit(1)
+            .maybeSingle();
+          const rawRole = (profile?.role || "").toLowerCase();
+          if (rawRole === "paid" || rawRole === "admin") {
+            state.role = rawRole;
+          }
+        } catch (_) {}
+      }
       renderAll();
       if (state.role === "admin") {
         loadAdminSubmissionsFromSupabase(false);
@@ -2998,6 +3018,7 @@
     }
 
     async function handleLogout() {
+      if (!sbClient) return;
       await sbClient.auth.signOut();
       showNotice("Đã đăng xuất tài khoản.");
     }
@@ -3015,6 +3036,11 @@
       const submitBtn = document.getElementById("authSubmitBtn");
 
       errBox.classList.add("hidden");
+      if (!sbClient) {
+        errBox.textContent = "Chưa tải được dịch vụ xác thực. Vui lòng kiểm tra kết nối mạng và tải lại trang.";
+        errBox.classList.remove("hidden");
+        return;
+      }
       submitBtn.disabled = true;
 
       try {
@@ -3047,11 +3073,14 @@
       }
     });
 
-    sbClient.auth.onAuthStateChange((_event, session) => {
-      syncUserSession(session?.user || null);
-    });
+    if (sbClient) {
+      sbClient.auth.onAuthStateChange((_event, session) => {
+        syncUserSession(session?.user || null);
+      });
+    }
 
     async function loadManualSectionsFromSupabase() {
+      if (!sbClient) return;
       try {
         const [sigRes, histRes, derivLiveRes, derivHistRes, scenRes, settingRes] = await Promise.all([
           sbClient.from("trade_signals").select("*").order("created_at", { ascending: false }),
@@ -3154,6 +3183,10 @@
     }
 
     async function loadMarketDataFromSupabase() {
+      if (!sbClient) {
+        renderAll();
+        return;
+      }
       try {
         const { data: metaRows } = await sbClient
           .from("market_meta")
@@ -3257,10 +3290,13 @@
       }
     });
 
-    sbClient.auth.getSession().then(({ data }) => {
-      syncUserSession(data?.session?.user || null);
-    });
+    if (sbClient) {
+      sbClient.auth.getSession().then(({ data }) => {
+        syncUserSession(data?.session?.user || null);
+      });
+    }
     async function loadHiddenSymbolsFromSupabase() {
+      if (!sbClient) return;
       try {
         const { data, error } = await sbClient.from("hidden_symbols").select("symbol");
         if (error || !data) return;

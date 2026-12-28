@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Bảng định giá cổ phiếu IST Signals — Tra cứu nhanh EPS TTM, P/E, P/B và phân nhóm 5 mức định giá cổ phiếu Việt Nam." />
   <meta name="theme-color" content="#0b0f19" />
-  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="icon" type="image/png" href="./favicon.png" />
   <title>Định giá Cổ phiếu — IST Signals</title>
   <style>
     :root {
@@ -488,6 +488,22 @@
         justify-content: space-between;
       }
     }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      user-select: none;
+    }
   </style>
 </head>
 <body>
@@ -498,7 +514,10 @@
     </div>
 
     <div class="header">
-      <h1>Định giá Cổ phiếu (Fundamentals)</h1>
+      <div class="header-brand">
+        <img src="./logo-web.png" width="34" height="34" alt="Logo IST Signals" class="brand-logo" />
+        <h1>Định giá Cổ phiếu (Fundamentals)</h1>
+      </div>
       <p>Tra cứu nhanh chỉ số định giá cơ bản và phân nhóm mức định giá cổ phiếu — Bấm vào tiêu đề cột để sắp xếp.</p>
     </div>
 

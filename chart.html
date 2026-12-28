@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0B0F17" />
-  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="icon" type="image/png" href="./favicon.png" />
   <title>Biểu đồ kỹ thuật — IST Signals</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -21,6 +21,15 @@
     }
   </style>
   <style>
+    :where(.hidden) {
+      display: none;
+    }
+    .chart-brand-logo {
+      width: 1.625rem;
+      height: 1.625rem;
+      border-radius: 9999px;
+      object-fit: cover;
+    }
     .font-mono-num {
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
       font-variant-numeric: tabular-nums;
@@ -72,6 +81,7 @@
           ← Về bảng tín hiệu
         </a>
         <div class="flex items-center gap-2 flex-wrap">
+          <img src="./logo-web.png" width="26" height="26" alt="Logo IST Signals" class="chart-brand-logo w-6 h-6 rounded-full object-cover border border-[#2A3548] shrink-0 select-none" />
           <h1 id="symbolTitle" class="text-base sm:text-lg font-extrabold font-mono-num tracking-tight text-white">—</h1>
           <span id="exchangeBadge" class="px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#111827] text-slate-400 border border-[#1E293B]">—</span>
           <span id="valuationSlot"></span>
@@ -708,6 +718,13 @@
       }
 
       function initChart() {
+        if (typeof window.LightweightCharts === "undefined" || typeof window.LightweightCharts.createChart !== "function") {
+          showEmptyState(
+            "Không thể tải thư viện biểu đồ",
+            "Trình duyệt chưa tải được thư viện vẽ biểu đồ kỹ thuật. Vui lòng kiểm tra kết nối mạng và tải lại trang."
+          );
+          return;
+        }
         const container = document.getElementById("chartContainer");
         syncChartLayoutHeight();
         let canvasHost = document.getElementById("chartCanvasHost");
