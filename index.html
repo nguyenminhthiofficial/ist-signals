@@ -159,6 +159,47 @@
     }
   }
 }
+
+#filterGrid[data-mode="full"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+#filterGrid[data-mode="full"] #searchFilterWrap,
+#filterGrid[data-mode="full"] #resetFilterWrap {
+  grid-column: span 2 / span 2;
+}
+
+@media (min-width: 640px) {
+  #filterGrid[data-mode="full"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #filterGrid[data-mode="full"] #searchFilterWrap,
+  #filterGrid[data-mode="full"] #resetFilterWrap {
+    grid-column: span 1 / span 1;
+  }
+}
+
+@media (min-width: 1200px) {
+  #filterGrid[data-mode="full"] {
+    grid-template-columns: minmax(220px, 2.1fr) repeat(4, minmax(125px, 1.1fr)) auto;
+  }
+}
+
+#filterGrid[data-mode="compact"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: end;
+}
+
+@media (min-width: 640px) {
+  #filterGrid[data-mode="compact"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
 </style>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -228,16 +269,46 @@
   </div>
 
   <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
-    <section id="filterBar" class="surface-card rounded-2xl border p-4">
-      <div id="filterGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-        <div id="searchFilterWrap" class="lg:col-span-4">
-          <label for="searchInput" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tìm mã / sàn / ngày / ghi chú</label>
-          <input id="searchInput" type="text" placeholder="VD: MBB, HOSE, 04/12..." class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2 text-base md:text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+    <section id="filterBar" class="surface-card rounded-2xl border p-4 space-y-3">
+      <div id="activeFilterNotice" class="hidden flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#1E293B]">
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span id="activeFilterCountBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-200 border border-indigo-500/45 shrink-0">Đang bật 0 bộ lọc</span>
+          <div id="activeFilterChips" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
-        <div id="liqFilterWrap" class="lg:col-span-3">
+        <button id="inlineNoticeResetBtn" type="button" class="text-[11px] font-semibold text-indigo-300 hover:text-white underline underline-offset-4 cursor-pointer shrink-0">
+          Xóa tất cả
+        </button>
+      </div>
+
+      <div id="filterGrid" data-mode="full">
+        <div id="searchFilterWrap">
+          <label id="searchLabel" for="searchInput" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tìm mã / sàn / ngày / trạng thái / ghi chú</label>
+          <div class="relative">
+            <input id="searchInput" type="text" placeholder="VD: MBB, moi xuat hien, dong tien..." class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] pl-3.5 pr-9 py-2 text-base md:text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button id="clearSearchBtn" type="button" title="Xóa nhanh từ khóa" aria-label="Xóa nhanh từ khóa" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md inline-flex items-center justify-center text-slate-400 hover:text-white hover:bg-[#1E293B] text-xs font-bold transition cursor-pointer">✕</button>
+          </div>
+        </div>
+        <div id="exchangeFilterWrap">
+          <label for="exchangeSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Sàn giao dịch</label>
+          <select id="exchangeSelect" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-2.5 sm:px-3 py-2 text-base md:text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">Tất cả sàn</option>
+            <option value="HOSE">HOSE</option>
+            <option value="HNX">HNX</option>
+            <option value="UPCOM">UPCOM</option>
+          </select>
+        </div>
+        <div id="statusFilterWrap">
+          <label for="statusSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Trạng thái</label>
+          <select id="statusSelect" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-2.5 sm:px-3 py-2 text-base md:text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">Tất cả</option>
+            <option value="Mới xuất hiện">Mới xuất hiện</option>
+            <option value="Tiếp diễn">Tiếp diễn</option>
+          </select>
+        </div>
+        <div id="liqFilterWrap">
           <label for="liqSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Thanh khoản</label>
-          <select id="liqSelect" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-base md:text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <option value="ALL">Tất cả mức thanh khoản</option>
+          <select id="liqSelect" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-2.5 sm:px-3 py-2 text-base md:text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">Tất cả</option>
             <option value="Rất cao">Rất cao</option>
             <option value="Cao">Cao</option>
             <option value="Trung bình">Trung bình</option>
@@ -245,10 +316,10 @@
             <option value="Rất yếu">Rất yếu</option>
           </select>
         </div>
-        <div id="valFilterWrap" class="lg:col-span-3">
+        <div id="valFilterWrap">
           <label for="valSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Định giá</label>
-          <select id="valSelect" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-base md:text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <option value="ALL">Tất cả mức định giá</option>
+          <select id="valSelect" class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-2.5 sm:px-3 py-2 text-base md:text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">Tất cả</option>
             <option value="Rất thấp">Rất thấp</option>
             <option value="Thấp">Thấp</option>
             <option value="Hợp lý">Hợp lý</option>
@@ -257,9 +328,10 @@
             <option value="Chưa có dữ liệu">Chưa có dữ liệu</option>
           </select>
         </div>
-        <div id="resetFilterWrap" class="lg:col-span-2">
-          <button id="resetFiltersBtn" type="button" class="w-full px-3 py-2 rounded-xl bg-[#1E293B]/70 hover:bg-[#1E293B] text-slate-200 text-xs font-semibold border border-[#1E293B] transition cursor-pointer">
-            Đặt lại bộ lọc
+        <div id="resetFilterWrap">
+          <button id="resetFiltersBtn" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1E293B]/70 hover:bg-[#1E293B] text-slate-200 text-xs font-semibold border border-[#1E293B] whitespace-nowrap transition cursor-pointer">
+            <span>Đặt lại bộ lọc</span>
+            <span id="resetFilterCountBadge" class="hidden inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-indigo-500 text-white text-[10px] font-bold font-mono-num">0</span>
           </button>
         </div>
       </div>
@@ -526,10 +598,11 @@
       authMethod: "email",
       sessionDate: "04/12/2026",
       activeTab: "sec1",
+      filterSwitchedTab: false,
       editingAdvisorTarget: null,
       adminEditorContext: null,
       proPlanPrice: "",
-      filters: { search: "", liquidity: "ALL", valuation: "ALL" },
+      filters: { search: "", exchange: "ALL", status: "ALL", liquidity: "ALL", valuation: "ALL" },
       publicOpportunities: [
         { id: null, bucket: "opportunity", symbol: "MBB", exchange: "HOSE", status: "Mới xuất hiện", appearedDate: "04/12/2026", liquidity: "Rất cao", limit: "Tối đa 30 tỷ", valuation: "Thấp", advisorNotes: [], locked: false, isHidden: false },
         { id: null, bucket: "opportunity", symbol: "FPT", exchange: "HOSE", status: "Tiếp diễn", appearedDate: "02/12/2026", liquidity: "Cao", limit: "Tối đa 5 tỷ", valuation: "Hợp lý", advisorNotes: [], locked: false, isHidden: false },
@@ -1281,16 +1354,136 @@
 
     function renderSessionDates() {}
 
+    function normalizeSearchText(str) {
+      return String(str ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[đĐ]/g, "d")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function getActiveFilterDetails(tab = state.activeTab) {
+      const qTrim = state.filters.search.trim();
+      const applicableChips = [];
+      if (qTrim) {
+        const shortQ = qTrim.length > 28 ? `${qTrim.slice(0, 28)}…` : qTrim;
+        applicableChips.push(`Từ khóa: "${shortQ}"`);
+      }
+      const advChips = [];
+      if (state.filters.exchange && state.filters.exchange !== "ALL") {
+        advChips.push(`Sàn: ${state.filters.exchange}`);
+      }
+      if (state.filters.status && state.filters.status !== "ALL") {
+        advChips.push(`Trạng thái: ${state.filters.status}`);
+      }
+      if (state.filters.liquidity && state.filters.liquidity !== "ALL") {
+        advChips.push(`Thanh khoản: ${state.filters.liquidity}`);
+      }
+      if (state.filters.valuation && state.filters.valuation !== "ALL") {
+        advChips.push(`Định giá: ${state.filters.valuation}`);
+      }
+      const isAdvTab = tab === "sec1" || tab === "sec2";
+      if (isAdvTab) {
+        applicableChips.push(...advChips);
+      }
+      const backgroundAdvCount = isAdvTab ? 0 : advChips.length;
+      const totalCount = (qTrim ? 1 : 0) + advChips.length;
+      return {
+        applicableChips,
+        applicableCount: applicableChips.length,
+        backgroundAdvCount,
+        totalCount
+      };
+    }
+
+    function hasApplicableActiveFilters(tab = state.activeTab) {
+      return getActiveFilterDetails(tab).applicableCount > 0;
+    }
+
+    function renderEmptyResetButton() {
+      return `
+        <div class="mt-3">
+          <button type="button" data-action="reset-filters" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-200 border border-indigo-500/45 text-xs font-semibold transition cursor-pointer">
+            <span>✕ Đặt lại bộ lọc</span>
+          </button>
+        </div>
+      `;
+    }
+
+    function syncFilterBarUI() {
+      const clearBtn = document.getElementById("clearSearchBtn");
+      if (clearBtn) {
+        clearBtn.classList.toggle("hidden", !state.filters.search.length);
+      }
+
+      const { applicableChips, applicableCount, backgroundAdvCount, totalCount } = getActiveFilterDetails(state.activeTab);
+
+      const resetBtn = document.getElementById("resetFiltersBtn");
+      const countBadge = document.getElementById("resetFilterCountBadge");
+      if (countBadge) {
+        countBadge.textContent = String(totalCount);
+        countBadge.classList.toggle("hidden", totalCount === 0);
+      }
+      if (resetBtn) {
+        resetBtn.className = totalCount > 0
+          ? "w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-200 text-xs font-semibold border border-indigo-500/45 whitespace-nowrap transition cursor-pointer"
+          : "w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1E293B]/70 hover:bg-[#1E293B] text-slate-200 text-xs font-semibold border border-[#1E293B] whitespace-nowrap transition cursor-pointer";
+      }
+
+      const noticeWrap = document.getElementById("activeFilterNotice");
+      const noticeBadge = document.getElementById("activeFilterCountBadge");
+      const noticeChips = document.getElementById("activeFilterChips");
+      if (!noticeWrap || !noticeBadge || !noticeChips) return;
+
+      if (applicableCount === 0 && backgroundAdvCount === 0) {
+        noticeWrap.classList.add("hidden");
+        return;
+      }
+
+      noticeWrap.classList.remove("hidden");
+      if (applicableCount > 0) {
+        noticeBadge.textContent = `Đang bật ${applicableCount} bộ lọc`;
+        noticeBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-200 border border-indigo-500/45 shrink-0";
+      } else {
+        noticeBadge.textContent = `Đang lưu ${backgroundAdvCount} bộ lọc ở Mục 1–2`;
+        noticeBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 shrink-0";
+      }
+
+      const chipsHtml = applicableChips.map((chip) =>
+        `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0B0F17] border border-[#1E293B] text-[11px] text-slate-300">${escapeHtml(chip)}</span>`
+      );
+      if (applicableCount > 0 && backgroundAdvCount > 0) {
+        chipsHtml.push(`<span class="text-[11px] text-slate-400">(+${backgroundAdvCount} bộ lọc ở Mục 1–2)</span>`);
+      }
+      if (state.filterSwitchedTab && applicableCount > 0) {
+        chipsHtml.push(`<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-[11px] font-medium text-amber-200">Đang áp dụng khi chuyển mục</span>`);
+      }
+      noticeChips.innerHTML = chipsHtml.join("");
+    }
+
     function switchTab(tab) {
+      const prevTab = state.activeTab;
       state.activeTab = tab;
+      state.filterSwitchedTab = prevTab !== tab;
       renderAll();
     }
 
     function resetFilters() {
-      state.filters = { search: "", liquidity: "ALL", valuation: "ALL" };
-      document.getElementById("searchInput").value = "";
-      document.getElementById("liqSelect").value = "ALL";
-      document.getElementById("valSelect").value = "ALL";
+      state.filters = { search: "", exchange: "ALL", status: "ALL", liquidity: "ALL", valuation: "ALL" };
+      state.filterSwitchedTab = false;
+      const searchEl = document.getElementById("searchInput");
+      const exEl = document.getElementById("exchangeSelect");
+      const stEl = document.getElementById("statusSelect");
+      const liqEl = document.getElementById("liqSelect");
+      const valEl = document.getElementById("valSelect");
+      if (searchEl) searchEl.value = "";
+      if (exEl) exEl.value = "ALL";
+      if (stEl) stEl.value = "ALL";
+      if (liqEl) liqEl.value = "ALL";
+      if (valEl) valEl.value = "ALL";
+      syncFilterBarUI();
       renderWorkspace();
     }
 
@@ -1394,16 +1587,36 @@
       const symUpper = String(r.symbol || "").trim().toUpperCase();
       const isHiddenSym = r.isHidden || (state.hiddenSymbols && state.hiddenSymbols.has(symUpper));
       if (isHiddenSym && !isAdmin()) return false;
+
+      const isLockedForViewer = Boolean(r.locked && !hasPaidAccess());
+      const qNorm = normalizeSearchText(state.filters.search);
+
+      if (isLockedForViewer) {
+        if (qNorm || state.filters.exchange !== "ALL" || state.filters.status !== "ALL") {
+          return false;
+        }
+      }
+
+      if (state.filters.exchange !== "ALL" && String(r.exchange || "").trim().toUpperCase() !== state.filters.exchange) {
+        return false;
+      }
+
+      const statusText = r.status === "Tiếp diễn" ? "Tiếp diễn" : "Mới xuất hiện";
+      if (state.filters.status !== "ALL" && statusText !== state.filters.status) {
+        return false;
+      }
+
       const valNormalized = getValuationInfo(r.symbol, r.valuation).level;
       if (state.filters.liquidity !== "ALL" && r.liquidity !== state.filters.liquidity) return false;
       if (state.filters.valuation !== "ALL" && valNormalized !== state.filters.valuation) return false;
-      const q = state.filters.search.trim().toLowerCase();
-      if (!q) return true;
-      if (r.locked && !hasPaidAccess()) {
-        return String(r.exchange || "").toLowerCase().includes(q);
-      }
+
+      if (!qNorm) return true;
+      const appearedStr = r.appearedDate || state.sessionDate || "";
       const notesStr = (r.advisorNotes || []).join(" ");
-      return `${r.symbol || ""} ${r.exchange || ""} ${r.status || ""} ${r.appearedDate || ""} ${notesStr}`.toLowerCase().includes(q);
+      const haystack = normalizeSearchText(
+        `${r.symbol || ""} ${r.exchange || ""} ${statusText} ${appearedStr} ${notesStr}`
+      );
+      return haystack.includes(qNorm);
     }
 
     function renderAdvisorNotesCell(r, bucket) {
@@ -1541,7 +1754,7 @@
               </tr>
             `;
           }).join("")
-        : `<tr class="empty-row"><td colspan="6" class="py-12 px-4 text-center"><div class="text-xs font-medium text-slate-300">Không có mã cổ phiếu phù hợp bộ lọc.</div><div class="text-[11px] text-slate-500 mt-1">Thử điều chỉnh từ khóa tìm kiếm, thanh khoản hoặc mức định giá.</div></td></tr>`;
+        : `<tr class="empty-row"><td colspan="6" class="py-12 px-4 text-center"><div class="text-xs font-medium text-slate-300">Không có mã cổ phiếu phù hợp bộ lọc.</div><div class="text-[11px] text-slate-500 mt-1">Thử điều chỉnh từ khóa tìm kiếm, sàn, trạng thái, thanh khoản hoặc mức định giá.</div>${hasApplicableActiveFilters() ? renderEmptyResetButton() : ""}</td></tr>`;
 
       return `
         <div class="surface-card rounded-2xl border border-slate-800/90 shadow-xl shadow-black/25 p-4 sm:p-6 space-y-5">
@@ -1598,9 +1811,24 @@
         );
       }
 
+      const qNorm = normalizeSearchText(state.filters.search);
+      const filteredSignals = state.publicSignals.filter((s) => {
+        if (!qNorm) return true;
+        const haystack = normalizeSearchText(
+          `${s.symbol || ""} ${s.exchange || ""} ${s.action || ""} ${s.entryZone || ""} ${s.target || ""} ${s.stopLoss || ""} ${s.note || ""}`
+        );
+        return haystack.includes(qNorm);
+      });
+
+      const emptySigMsg = qNorm
+        ? (state.publicSignals.length
+            ? "Không tìm thấy tín hiệu mua/bán phù hợp bộ lọc."
+            : "Hiện chưa có tín hiệu mua/bán nào đang mở (đang bật từ khóa tìm kiếm).")
+        : "Hiện chưa có tín hiệu mua/bán nào đang mở.";
+
       const colSpan = isAdmin() ? 7 : 6;
-      const body = state.publicSignals.length
-        ? state.publicSignals.map((s) => `
+      const body = filteredSignals.length
+        ? filteredSignals.map((s) => `
           <tr class="surface-hover transition">
             <td data-label="Mã / Sàn" class="py-3.5 px-4 whitespace-nowrap">${renderChartSymbolButton(s.symbol, s.exchange, "font-extrabold text-white")} <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-[#0B0F17] text-slate-400 border border-[#1E293B]">${escapeHtml(s.exchange)}</span></td>
             <td data-label="Trạng thái" class="py-3.5 px-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">${escapeHtml(s.action)}</span></td>
@@ -1611,7 +1839,7 @@
             ${isAdmin() ? `<td data-label="Thao tác" class="py-3.5 px-4 whitespace-nowrap text-right"><button type="button" data-action="delete-signal" data-id="${escapeHtml(s.id)}" data-symbol="${escapeHtml(s.symbol)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-semibold cursor-pointer">Xóa</button></td>` : ""}
           </tr>
         `).join("")
-        : `<tr class="empty-row"><td colspan="${colSpan}" class="py-8 text-center text-xs text-slate-400">Hiện chưa có tín hiệu mua/bán nào đang mở.</td></tr>`;
+        : `<tr class="empty-row"><td colspan="${colSpan}" class="py-8 px-4 text-center text-xs text-slate-400"><div>${emptySigMsg}</div>${qNorm ? renderEmptyResetButton() : ""}</td></tr>`;
 
       return `
         <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
@@ -1649,14 +1877,20 @@
     }
 
     function renderSection4() {
-      const q = state.filters.search.trim().toLowerCase();
-      const rows = state.publicTradeHistory.filter((r) => !q || `${r.symbol} ${r.exchange} ${r.entryDate} ${r.date} ${r.note || ""}`.toLowerCase().includes(q));
+      const qNorm = normalizeSearchText(state.filters.search);
+      const rows = state.publicTradeHistory.filter((r) => !qNorm || normalizeSearchText(`${r.symbol || ""} ${r.exchange || ""} ${r.entryDate || ""} ${r.date || ""} ${r.note || ""}`).includes(qNorm));
       const total = rows.length;
       const wins = rows.filter((r) => r.win).length;
       const winRateText = total ? `${((wins / total) * 100).toFixed(1).replace(".", ",")}%` : "—";
       const totalDays = rows.reduce((sum, r) => sum + (Number(r.holdDays) || 0), 0);
       const avgDaysText = total ? `${Math.round(totalDays / total)} ngày` : "—";
       const colSpan = isAdmin() ? 9 : 8;
+
+      const emptyHistMsg = qNorm
+        ? (state.publicTradeHistory.length
+            ? "Không tìm thấy lệnh tất toán phù hợp bộ lọc."
+            : "Hiện chưa có lệnh tất toán nào (đang bật từ khóa tìm kiếm).")
+        : "Hiện chưa có lệnh tất toán nào.";
 
       const body = rows.length
         ? rows.map((r) => `
@@ -1672,7 +1906,7 @@
             ${isAdmin() ? `<td data-label="Thao tác" class="py-3.5 px-4 whitespace-nowrap text-right"><button type="button" data-action="delete-history" data-id="${escapeHtml(r.id)}" data-symbol="${escapeHtml(r.symbol)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-semibold cursor-pointer">Xóa</button></td>` : ""}
           </tr>
         `).join("")
-        : `<tr class="empty-row"><td colspan="${colSpan}" class="py-8 text-center text-xs text-slate-400">Hiện chưa có lệnh tất toán nào.</td></tr>`;
+        : `<tr class="empty-row"><td colspan="${colSpan}" class="py-8 px-4 text-center text-xs text-slate-400"><div>${emptyHistMsg}</div>${qNorm ? renderEmptyResetButton() : ""}</td></tr>`;
 
       return `
         <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
@@ -1726,8 +1960,8 @@
     }
 
     function renderSection5() {
-      const q = state.filters.search.trim().toLowerCase();
-      const histRows = state.publicDerivativesHistory.filter((h) => !q || `${h.contract} ${h.side} ${h.date} ${h.note || ""}`.toLowerCase().includes(q));
+      const qNorm = normalizeSearchText(state.filters.search);
+      const histRows = state.publicDerivativesHistory.filter((h) => !qNorm || normalizeSearchText(`${h.contract || ""} ${h.side || ""} ${h.date || ""} ${h.note || ""}`).includes(qNorm));
       const d = state.publicDerivativesLive;
       const colSpan = isAdmin() ? 8 : 7;
 
@@ -1776,6 +2010,12 @@
         `;
       }
 
+      const emptyDerivMsg = qNorm
+        ? (state.publicDerivativesHistory.length
+            ? "Không tìm thấy lịch sử lệnh phái sinh phù hợp bộ lọc."
+            : "Hiện chưa có lịch sử lệnh phái sinh (đang bật từ khóa tìm kiếm).")
+        : "Hiện chưa có lịch sử lệnh phái sinh.";
+
       const histBody = histRows.length
         ? histRows.map((h) => `
           <tr class="surface-hover">
@@ -1789,7 +2029,7 @@
             ${isAdmin() ? `<td data-label="Thao tác" class="py-3 px-4 whitespace-nowrap text-right"><button type="button" data-action="delete-deriv-history" data-id="${escapeHtml(h.id)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-semibold cursor-pointer">Xóa</button></td>` : ""}
           </tr>
         `).join("")
-        : `<tr class="empty-row"><td colspan="${colSpan}" class="py-8 text-center text-xs text-slate-400">Hiện chưa có lịch sử lệnh phái sinh.</td></tr>`;
+        : `<tr class="empty-row"><td colspan="${colSpan}" class="py-8 px-4 text-center text-xs text-slate-400"><div>${emptyDerivMsg}</div>${qNorm ? renderEmptyResetButton() : ""}</td></tr>`;
 
       return `
         <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-6">
@@ -1839,8 +2079,29 @@
         );
       }
 
-      const cards = state.publicScenarios.length
-        ? state.publicScenarios.map((sc) => {
+      const qNorm = normalizeSearchText(state.filters.search);
+      const scenarioStateMap = {
+        bullish: "Tích cực",
+        sideways: "Đi ngang",
+        bearish: "Tiêu cực"
+      };
+      const filteredScenarios = state.publicScenarios.filter((sc) => {
+        if (!qNorm) return true;
+        const activeLabel = scenarioStateMap[sc.activeScenario] || "";
+        const haystack = normalizeSearchText(
+          `${sc.symbol || ""} ${sc.exchange || ""} ${activeLabel} ${sc.bull || ""} ${sc.base || ""} ${sc.bear || ""}`
+        );
+        return haystack.includes(qNorm);
+      });
+
+      const emptyScenarioMsg = qNorm
+        ? (state.publicScenarios.length
+            ? "Không tìm thấy chiến lược kịch bản phù hợp bộ lọc."
+            : "Hiện chưa có chiến lược theo kịch bản nào được cập nhật (đang bật từ khóa tìm kiếm).")
+        : "Hiện chưa có chiến lược theo kịch bản nào được cập nhật.";
+
+      const cards = filteredScenarios.length
+        ? filteredScenarios.map((sc) => {
             const active = sc.activeScenario || "none";
             const hasHighlight = active !== "none";
 
@@ -1895,7 +2156,7 @@
               </div>
             `;
           }).join("")
-        : `<div class="p-8 rounded-2xl bg-[#0B0F17] border border-[#1E293B] text-center text-xs text-slate-400">Hiện chưa có chiến lược theo kịch bản nào được cập nhật.</div>`;
+        : `<div class="p-8 rounded-2xl bg-[#0B0F17] border border-[#1E293B] text-center text-xs text-slate-400"><div>${emptyScenarioMsg}</div>${qNorm ? renderEmptyResetButton() : ""}</div>`;
 
       return `
         <div class="surface-card rounded-2xl border p-5 sm:p-6 space-y-5">
@@ -2388,6 +2649,10 @@
         btn.addEventListener("click", () => switchTab(btn.dataset.targetTab));
       });
 
+      workspace.querySelectorAll('[data-action="reset-filters"]').forEach((btn) => {
+        btn.addEventListener("click", resetFilters);
+      });
+
       workspace.querySelectorAll('[data-action="edit-advisor-labels"]').forEach((btn) => {
         btn.addEventListener("click", () => {
           openAdvisorLabelModal(btn.dataset.bucket, btn.dataset.symbol);
@@ -2557,33 +2822,73 @@
           ? "nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-indigo-600 text-white transition cursor-pointer"
           : "nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-[#111827] text-slate-400 hover:text-white border border-[#1E293B] transition cursor-pointer";
       });
-      const showFilter = ["sec1", "sec2", "sec4", "sec5"].includes(state.activeTab);
+      const paidFilterTabs = hasPaidAccess() ? ["sec3", "sec6"] : [];
+      const showFilter = ["sec1", "sec2", "sec4", "sec5", ...paidFilterTabs].includes(state.activeTab);
       document.getElementById("filterBar").classList.toggle("hidden", !showFilter);
       const showAdv = ["sec1", "sec2"].includes(state.activeTab);
+      document.getElementById("exchangeFilterWrap")?.classList.toggle("hidden", !showAdv);
+      document.getElementById("statusFilterWrap")?.classList.toggle("hidden", !showAdv);
       document.getElementById("liqFilterWrap").classList.toggle("hidden", !showAdv);
       document.getElementById("valFilterWrap").classList.toggle("hidden", !showAdv);
       const filterGridEl = document.getElementById("filterGrid");
-      const searchWrapEl = document.getElementById("searchFilterWrap");
-      const resetWrapEl = document.getElementById("resetFilterWrap");
-      if (filterGridEl && searchWrapEl && resetWrapEl) {
-        filterGridEl.className = showAdv
-          ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end"
-          : "grid grid-cols-1 sm:grid-cols-12 gap-3 items-end";
-        searchWrapEl.className = showAdv
-          ? "lg:col-span-4"
-          : "sm:col-span-9 lg:col-span-10";
-        resetWrapEl.className = showAdv
-          ? "lg:col-span-2"
-          : "sm:col-span-3 lg:col-span-2";
+      if (filterGridEl) {
+        filterGridEl.dataset.mode = showAdv ? "full" : "compact";
       }
+      const searchMetaByTab = {
+        sec1: { label: "Tìm mã / sàn / ngày / trạng thái / ghi chú", placeholder: "VD: MBB, moi xuat hien, dong tien..." },
+        sec2: { label: "Tìm mã / sàn / ngày / trạng thái / ghi chú", placeholder: "VD: VHM, tiep dien, khang cu..." },
+        sec3: { label: "Tìm mã / sàn / trạng thái / vùng giá / ghi chú", placeholder: "VD: MBB, theo doi mua, vuot nen..." },
+        sec4: { label: "Tìm mã / sàn / ngày mua / ngày đóng / ghi chú", placeholder: "VD: TCB, HOSE, 04/12, vuot khang cu..." },
+        sec5: { label: "Tìm hợp đồng / vị thế / ngày / ghi chú", placeholder: "VD: VN30F1M, LONG, SHORT, 04/12..." },
+        sec6: { label: "Tìm mã / sàn / nội dung kịch bản", placeholder: "VD: MBB, tich cuc, di ngang, ho tro..." }
+      };
+      const meta = searchMetaByTab[state.activeTab] || searchMetaByTab.sec1;
+      const searchLabelEl = document.getElementById("searchLabel");
+      const searchInputEl = document.getElementById("searchInput");
+      if (searchLabelEl) searchLabelEl.textContent = meta.label;
+      if (searchInputEl) searchInputEl.placeholder = meta.placeholder;
+      syncFilterBarUI();
       renderWorkspace();
     }
 
     document.querySelectorAll(".nav-tab").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
-    document.getElementById("searchInput").addEventListener("input", (e) => { state.filters.search = e.target.value; renderWorkspace(); });
-    document.getElementById("liqSelect").addEventListener("change", (e) => { state.filters.liquidity = e.target.value; renderWorkspace(); });
-    document.getElementById("valSelect").addEventListener("change", (e) => { state.filters.valuation = e.target.value; renderWorkspace(); });
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      state.filters.search = e.target.value;
+      syncFilterBarUI();
+      renderWorkspace();
+    });
+    document.getElementById("clearSearchBtn")?.addEventListener("click", () => {
+      state.filters.search = "";
+      const inp = document.getElementById("searchInput");
+      if (inp) {
+        inp.value = "";
+        inp.focus();
+      }
+      syncFilterBarUI();
+      renderWorkspace();
+    });
+    document.getElementById("exchangeSelect")?.addEventListener("change", (e) => {
+      state.filters.exchange = e.target.value;
+      syncFilterBarUI();
+      renderWorkspace();
+    });
+    document.getElementById("statusSelect")?.addEventListener("change", (e) => {
+      state.filters.status = e.target.value;
+      syncFilterBarUI();
+      renderWorkspace();
+    });
+    document.getElementById("liqSelect").addEventListener("change", (e) => {
+      state.filters.liquidity = e.target.value;
+      syncFilterBarUI();
+      renderWorkspace();
+    });
+    document.getElementById("valSelect").addEventListener("change", (e) => {
+      state.filters.valuation = e.target.value;
+      syncFilterBarUI();
+      renderWorkspace();
+    });
     document.getElementById("resetFiltersBtn").addEventListener("click", resetFilters);
+    document.getElementById("inlineNoticeResetBtn")?.addEventListener("click", resetFilters);
 
     document.getElementById("closeAdvisorModalBtn").addEventListener("click", closeAdvisorLabelModal);
     document.getElementById("cancelAdvisorModalBtn").addEventListener("click", closeAdvisorLabelModal);
