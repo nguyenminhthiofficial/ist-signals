@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Bảng định giá cổ phiếu IST Signals — Tra cứu nhanh EPS TTM, P/E, P/B và phân nhóm 5 mức định giá cổ phiếu Việt Nam." />
+  <meta name="theme-color" content="#0b0f19" />
+  <link rel="icon" type="image/png" href="./logo.png" />
   <title>Định giá Cổ phiếu — IST Signals</title>
   <style>
     :root {
@@ -17,6 +20,30 @@
       --green: #10b981;
       --red: #ef4444;
       --badge-bg: #1e293b;
+
+      --val-vlow-bg: rgba(16, 185, 129, 0.15);
+      --val-vlow-text: #6ee7b7;
+      --val-vlow-ring: rgba(16, 185, 129, 0.35);
+
+      --val-low-bg: rgba(20, 184, 166, 0.15);
+      --val-low-text: #5eead4;
+      --val-low-ring: rgba(20, 184, 166, 0.32);
+
+      --val-fair-bg: rgba(100, 116, 139, 0.18);
+      --val-fair-text: #e2e8f0;
+      --val-fair-ring: rgba(100, 116, 139, 0.35);
+
+      --val-high-bg: rgba(245, 158, 11, 0.15);
+      --val-high-text: #fcd34d;
+      --val-high-ring: rgba(245, 158, 11, 0.35);
+
+      --val-vhigh-bg: rgba(244, 63, 94, 0.15);
+      --val-vhigh-text: #fda4af;
+      --val-vhigh-ring: rgba(244, 63, 94, 0.35);
+
+      --val-na-bg: rgba(30, 41, 59, 0.8);
+      --val-na-text: #94a3b8;
+      --val-na-ring: rgba(51, 65, 85, 0.8);
     }
 
     body.light {
@@ -31,12 +58,38 @@
       --green: #059669;
       --red: #dc2626;
       --badge-bg: #f1f5f9;
+
+      --val-vlow-bg: #ecfdf5;
+      --val-vlow-text: #047857;
+      --val-vlow-ring: #a7f3d0;
+
+      --val-low-bg: #f0fdfa;
+      --val-low-text: #0f766e;
+      --val-low-ring: #99f6e4;
+
+      --val-fair-bg: #f1f5f9;
+      --val-fair-text: #334155;
+      --val-fair-ring: #cbd5e1;
+
+      --val-high-bg: #fffbeb;
+      --val-high-text: #b45309;
+      --val-high-ring: #fde68a;
+
+      --val-vhigh-bg: #fff1f2;
+      --val-vhigh-text: #be123c;
+      --val-vhigh-ring: #fecdd3;
+
+      --val-na-bg: #f8fafc;
+      --val-na-text: #64748b;
+      --val-na-ring: #e2e8f0;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
+    [hidden], .col-hidden { display: none !important; }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
@@ -49,7 +102,7 @@
       max-width: 1200px;
       width: 100%;
       margin: 0 auto;
-      padding: 20px 16px 40px;
+      padding: 20px 16px 36px;
       flex: 1;
     }
 
@@ -59,7 +112,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 24px;
+      margin-bottom: 22px;
     }
 
     .back-btn {
@@ -67,13 +120,13 @@
       align-items: center;
       gap: 6px;
       padding: 8px 14px;
-      border-radius: 8px;
+      border-radius: 10px;
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
       text-decoration: none;
-      font-size: 14px;
-      font-weight: 500;
+      font-size: 13px;
+      font-weight: 600;
       transition: background 0.15s, border-color 0.15s;
     }
 
@@ -84,16 +137,23 @@
 
     .theme-btn {
       padding: 8px 12px;
-      border-radius: 8px;
+      border-radius: 10px;
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
       font-size: 13px;
+      font-weight: 500;
       cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .theme-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--accent);
     }
 
     .header {
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     .header h1 {
@@ -104,7 +164,7 @@
 
     .header p {
       color: var(--text-muted);
-      font-size: 14px;
+      font-size: 13.5px;
       margin-top: 4px;
     }
 
@@ -117,44 +177,68 @@
       margin-bottom: 16px;
     }
 
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      flex: 1 1 420px;
+    }
+
     .search-box {
-      flex: 1 1 260px;
-      max-width: 380px;
+      flex: 1 1 240px;
+      max-width: 360px;
       position: relative;
     }
 
-    .search-box input {
+    .search-box input,
+    .val-select {
       width: 100%;
-      padding: 10px 14px;
-      border-radius: 8px;
+      padding: 9px 13px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
       font-size: 14px;
       outline: none;
+      transition: border-color 0.15s;
     }
 
-    .search-box input:focus {
+    .val-select {
+      width: auto;
+      min-width: 185px;
+      cursor: pointer;
+    }
+
+    .search-box input:focus,
+    .val-select:focus {
       border-color: var(--accent);
     }
 
     .stats {
       font-size: 13px;
       color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
     }
 
     .table-wrap {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
     }
 
     table {
       width: 100%;
-      border-collapse: collapse;
+      border-collapse: separate;
+      border-spacing: 0;
       font-size: 14px;
-      min-width: 680px;
+      min-width: 560px;
     }
 
     thead th {
@@ -165,14 +249,15 @@
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--text-muted);
+      background-color: var(--surface);
       border-bottom: 1px solid var(--border);
       cursor: pointer;
       user-select: none;
       white-space: nowrap;
     }
 
-    thead th:first-child,
-    thead th:nth-child(2) {
+    thead th.align-left,
+    tbody td.align-left {
       text-align: left;
     }
 
@@ -184,34 +269,45 @@
       color: var(--accent);
     }
 
-    tbody tr {
-      border-bottom: 1px solid var(--border);
-      transition: background 0.12s;
-    }
-
-    tbody tr:last-child {
-      border-bottom: none;
-    }
-
-    tbody tr:hover {
-      background: var(--surface-hover);
-    }
-
     tbody td {
       padding: 11px 14px;
       text-align: right;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      transition: background-color 0.12s;
     }
 
-    tbody td:first-child {
-      text-align: left;
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover td {
+      background-color: var(--surface-hover);
+    }
+
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      background-color: var(--surface);
+      border-right: 1px solid var(--border);
+    }
+
+    thead th.sticky-col {
+      z-index: 3;
+      background-color: var(--surface);
+    }
+
+    tbody td.sticky-col {
+      z-index: 2;
+      background-color: var(--surface);
       font-weight: 700;
       color: var(--accent);
     }
 
-    tbody td:nth-child(2) {
-      text-align: left;
+    tbody tr:hover td.sticky-col {
+      background-color: var(--surface-hover);
     }
 
     .period-badge {
@@ -224,6 +320,54 @@
       font-weight: 500;
     }
 
+    .val-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.4;
+      border: 1px solid transparent;
+    }
+
+    .val-vlow {
+      background: var(--val-vlow-bg);
+      color: var(--val-vlow-text);
+      border-color: var(--val-vlow-ring);
+    }
+
+    .val-low {
+      background: var(--val-low-bg);
+      color: var(--val-low-text);
+      border-color: var(--val-low-ring);
+    }
+
+    .val-fair {
+      background: var(--val-fair-bg);
+      color: var(--val-fair-text);
+      border-color: var(--val-fair-ring);
+    }
+
+    .val-high {
+      background: var(--val-high-bg);
+      color: var(--val-high-text);
+      border-color: var(--val-high-ring);
+    }
+
+    .val-vhigh {
+      background: var(--val-vhigh-bg);
+      color: var(--val-vhigh-text);
+      border-color: var(--val-vhigh-ring);
+    }
+
+    .val-na {
+      background: var(--val-na-bg);
+      color: var(--val-na-text);
+      border-color: var(--val-na-ring);
+    }
+
     .roe-pos { color: var(--green); font-weight: 600; }
     .roe-neg { color: var(--red); font-weight: 600; }
 
@@ -232,6 +376,61 @@
       padding: 40px 16px;
       color: var(--text-muted);
       font-size: 14px;
+    }
+
+    .pagination-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 12px;
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 13px;
+    }
+
+    .page-info {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .page-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .page-btn {
+      min-width: 34px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .page-btn:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+    }
+
+    .page-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .page-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
     }
 
     .site-footer {
@@ -260,47 +459,92 @@
 
     @media (max-width: 640px) {
       .header h1 { font-size: 20px; }
-      .controls { flex-direction: column; align-items: stretch; }
-      .search-box { max-width: none; }
+      .controls {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+      .filter-group {
+        flex: 0 0 auto;
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+      }
+      .search-box {
+        flex: 0 0 auto;
+        width: 100%;
+        max-width: none;
+      }
+      .search-box input,
+      .val-select {
+        width: 100%;
+        font-size: 16px;
+      }
+      .pagination-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .page-actions {
+        justify-content: space-between;
+      }
     }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="topbar">
-      <a class="back-btn" href="https://istsignals.ap.vn">← Về trang chủ IST Signals</a>
+      <a class="back-btn" id="backHomeLink" href="./index.html">← Về trang chủ IST Signals</a>
       <button class="theme-btn" id="themeToggle" type="button">☀️ Giao diện sáng</button>
     </div>
 
     <div class="header">
       <h1>Định giá Cổ phiếu (Fundamentals)</h1>
-      <p>Dữ liệu chỉ số tài chính mới nhất từ <code>./fundamentals.csv</code> — Bấm vào tiêu đề cột để sắp xếp.</p>
+      <p>Tra cứu nhanh chỉ số định giá cơ bản và phân nhóm mức định giá cổ phiếu — Bấm vào tiêu đề cột để sắp xếp.</p>
     </div>
 
     <div class="controls">
-      <div class="search-box">
-        <input id="searchInput" type="text" placeholder="Tìm nhanh theo mã cổ phiếu (VD: VNM, FPT, HPG)..." autocomplete="off" />
+      <div class="filter-group">
+        <div class="search-box">
+          <input id="searchInput" type="text" placeholder="Tìm nhanh theo mã cổ phiếu (VD: VNM, FPT, HPG)..." aria-label="Tìm theo mã cổ phiếu" autocomplete="off" />
+        </div>
+        <select id="valFilterSelect" class="val-select" aria-label="Lọc theo mức định giá">
+          <option value="ALL">Tất cả mức định giá</option>
+          <option value="Rất thấp">Rất thấp</option>
+          <option value="Thấp">Thấp</option>
+          <option value="Hợp lý">Hợp lý</option>
+          <option value="Cao">Cao</option>
+          <option value="Rất cao">Rất cao</option>
+          <option value="Chưa có dữ liệu">Chưa có dữ liệu</option>
+        </select>
       </div>
       <div class="stats" id="statsText">Đang tải dữ liệu...</div>
     </div>
 
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th data-key="symbol">Mã CK</th>
-            <th data-key="ky_bao_cao">Kỳ báo cáo</th>
-            <th data-key="eps_ttm">EPS TTM</th>
-            <th data-key="bvps">BVPS</th>
-            <th data-key="pe">P/E</th>
-            <th data-key="pb">P/B</th>
-            <th data-key="roe">ROE (%)</th>
-          </tr>
-        </thead>
-        <tbody id="tableBody">
-          <tr><td colspan="7" class="empty-state">Đang đọc dữ liệu từ ./fundamentals.csv...</td></tr>
-        </tbody>
-      </table>
+    <div class="table-card">
+      <div class="table-wrap">
+        <table id="fundamentalsTable">
+          <thead>
+            <tr>
+              <th data-key="symbol" data-base="Mã CK" class="align-left sticky-col">Mã CK</th>
+              <th data-key="ky_bao_cao" data-base="Kỳ báo cáo" class="align-left">Kỳ báo cáo</th>
+              <th data-key="valuation" data-base="Định giá" class="align-left">Định giá</th>
+              <th data-key="eps_ttm" data-base="EPS TTM">EPS TTM</th>
+              <th data-key="bvps" data-base="BVPS">BVPS</th>
+              <th data-key="pe" data-base="P/E">P/E</th>
+              <th data-key="pb" data-base="P/B">P/B</th>
+              <th data-key="roe" data-base="ROE (%)">ROE (%)</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr><td colspan="8" class="empty-state">Đang tải dữ liệu định giá cổ phiếu...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="paginationBar" class="pagination-bar" hidden>
+        <div id="pageInfoText" class="page-info"></div>
+        <div id="pageActions" class="page-actions"></div>
+      </div>
     </div>
   </div>
 
@@ -312,14 +556,105 @@
   </footer>
 
   <script>
+    const THEME_STORAGE_KEY = 'ist_signals_theme';
+    const PAGE_SIZE = 50;
+
+    const FINANCIAL_SYMBOLS = new Set([
+      'ACB', 'BID', 'VCB', 'CTG', 'MBB', 'TCB', 'VPB', 'STB', 'HDB', 'SHB', 'VIB', 'TPB',
+      'LPB', 'MSB', 'OCB', 'EIB', 'NAB', 'BAB', 'ABB', 'VAB', 'BVB', 'KLB', 'PGB', 'SGB',
+      'NVB', 'SSI', 'VND', 'VCI', 'HCM', 'SHS', 'MBS', 'VIX', 'FTS', 'BSI', 'CTS', 'AGR',
+      'BVS', 'VDS', 'ORS', 'TVS', 'APS', 'IVS', 'WSS', 'VFS'
+    ]);
+
+    const VALUATION_RANK = {
+      'Rất thấp': 1,
+      'Thấp': 2,
+      'Hợp lý': 3,
+      'Cao': 4,
+      'Rất cao': 5,
+      'Chưa có dữ liệu': null
+    };
+
+    const VALUATION_CLASS = {
+      'Rất thấp': 'val-vlow',
+      'Thấp': 'val-low',
+      'Hợp lý': 'val-fair',
+      'Cao': 'val-high',
+      'Rất cao': 'val-vhigh',
+      'Chưa có dữ liệu': 'val-na'
+    };
+
+    const ALL_COLUMNS = [
+      { key: 'symbol', alwaysShow: true },
+      { key: 'ky_bao_cao', alwaysShow: false },
+      { key: 'valuation', alwaysShow: true },
+      { key: 'eps_ttm', alwaysShow: false },
+      { key: 'bvps', alwaysShow: false },
+      { key: 'pe', alwaysShow: false },
+      { key: 'pb', alwaysShow: false },
+      { key: 'roe', alwaysShow: false }
+    ];
+
     const state = {
       rows: [],
+      activeCols: ALL_COLUMNS.map(c => c.key),
       sortKey: 'symbol',
       sortAsc: true,
-      query: ''
+      query: '',
+      valuationFilter: 'ALL',
+      page: 1
     };
 
     const numKeys = new Set(['eps_ttm', 'bvps', 'pe', 'pb', 'roe']);
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function applyTheme(theme) {
+      const isLight = theme === 'light';
+      document.body.classList.toggle('light', isLight);
+      const btn = document.getElementById('themeToggle');
+      if (btn) {
+        btn.textContent = isLight ? '🌙 Giao diện tối' : '☀️ Giao diện sáng';
+      }
+    }
+
+    function initTheme() {
+      let saved = 'dark';
+      try {
+        const stored = localStorage.getItem(THEME_STORAGE_KEY);
+        if (stored === 'light' || stored === 'dark') saved = stored;
+      } catch (_) {}
+      applyTheme(saved);
+    }
+
+    function getValuationLevel(row) {
+      const sym = String(row.symbol || '').trim().toUpperCase();
+      const isFin = FINANCIAL_SYMBOLS.has(sym);
+      if (isFin && row.pb !== null && row.pb !== undefined) {
+        const pb = row.pb;
+        if (pb < 1.0) return 'Rất thấp';
+        if (pb < 1.4) return 'Thấp';
+        if (pb < 2.0) return 'Hợp lý';
+        if (pb < 2.8) return 'Cao';
+        return 'Rất cao';
+      }
+      if (!isFin && row.pe !== null && row.pe !== undefined) {
+        const pe = row.pe;
+        if (pe < 0 || pe >= 25) return 'Rất cao';
+        if (pe < 8) return 'Rất thấp';
+        if (pe < 12) return 'Thấp';
+        if (pe < 18) return 'Hợp lý';
+        return 'Cao';
+      }
+      return 'Chưa có dữ liệu';
+    }
 
     function parseCSV(text) {
       const lines = text.trim().split(/\r?\n/);
@@ -337,8 +672,45 @@
             obj[h] = raw;
           }
         });
+        obj.valuation = getValuationLevel(obj);
+        obj.valuationRank = VALUATION_RANK[obj.valuation] ?? null;
         return obj;
       }).filter(r => r.symbol);
+    }
+
+    function syncActiveColumns(rows) {
+      const activeKeys = [];
+      for (const col of ALL_COLUMNS) {
+        if (col.alwaysShow) {
+          activeKeys.push(col.key);
+          continue;
+        }
+        const hasAnyData = rows.some(r => {
+          const v = r[col.key];
+          return v !== null && v !== undefined && String(v).trim() !== '';
+        });
+        if (hasAnyData) {
+          activeKeys.push(col.key);
+        }
+      }
+      state.activeCols = activeKeys;
+
+      const activeSet = new Set(activeKeys);
+      document.querySelectorAll('#fundamentalsTable thead th').forEach(th => {
+        const isVis = activeSet.has(th.dataset.key);
+        th.classList.toggle('col-hidden', !isVis);
+        th.hidden = !isVis;
+      });
+
+      const tableEl = document.getElementById('fundamentalsTable');
+      if (tableEl) {
+        tableEl.style.minWidth = activeKeys.length <= 6 ? '540px' : '680px';
+      }
+
+      if (!activeSet.has(state.sortKey)) {
+        state.sortKey = 'symbol';
+        state.sortAsc = true;
+      }
     }
 
     function fmtNum(val, decimals = 2) {
@@ -354,83 +726,197 @@
       return Math.round(val).toLocaleString('vi-VN');
     }
 
+    function renderCell(row, key) {
+      if (key === 'symbol') {
+        return `<td class="align-left sticky-col">${escapeHtml(row.symbol)}</td>`;
+      }
+      if (key === 'ky_bao_cao') {
+        const html = row.ky_bao_cao
+          ? `<span class="period-badge">${escapeHtml(row.ky_bao_cao)}</span>`
+          : '—';
+        return `<td class="align-left">${html}</td>`;
+      }
+      if (key === 'valuation') {
+        const lvl = row.valuation || 'Chưa có dữ liệu';
+        const cls = VALUATION_CLASS[lvl] || 'val-na';
+        return `<td class="align-left"><span class="val-badge ${cls}">${escapeHtml(lvl)}</span></td>`;
+      }
+      if (key === 'eps_ttm') {
+        return `<td>${fmtInt(row.eps_ttm)}</td>`;
+      }
+      if (key === 'bvps') {
+        return `<td>${fmtInt(row.bvps)}</td>`;
+      }
+      if (key === 'pe') {
+        return `<td>${fmtNum(row.pe, 2)}</td>`;
+      }
+      if (key === 'pb') {
+        return `<td>${fmtNum(row.pb, 2)}</td>`;
+      }
+      if (key === 'roe') {
+        const roeClass = row.roe === null ? '' : (row.roe >= 0 ? 'roe-pos' : 'roe-neg');
+        return `<td class="${roeClass}">${row.roe === null ? '—' : fmtNum(row.roe, 2) + '%'}</td>`;
+      }
+      return '<td>—</td>';
+    }
+
+    function renderPagination(totalPages) {
+      const bar = document.getElementById('paginationBar');
+      const infoEl = document.getElementById('pageInfoText');
+      const actionsEl = document.getElementById('pageActions');
+
+      if (totalPages <= 1) {
+        bar.hidden = true;
+        return;
+      }
+
+      bar.hidden = false;
+      infoEl.textContent = `Trang ${state.page.toLocaleString('vi-VN')} / ${totalPages.toLocaleString('vi-VN')} (${PAGE_SIZE} mã/trang)`;
+
+      const btns = [];
+      btns.push(
+        `<button type="button" class="page-btn" data-page="${state.page - 1}" ${state.page <= 1 ? 'disabled' : ''} aria-label="Trang trước">← Trước</button>`
+      );
+
+      const pagesToShow = new Set([1, totalPages, state.page - 1, state.page, state.page + 1]);
+      const sortedPages = Array.from(pagesToShow)
+        .filter(p => p >= 1 && p <= totalPages)
+        .sort((a, b) => a - b);
+
+      let prevP = 0;
+      for (const p of sortedPages) {
+        if (prevP && p - prevP > 1) {
+          btns.push(`<span class="page-info" aria-hidden="true">…</span>`);
+        }
+        const activeCls = p === state.page ? ' active' : '';
+        btns.push(
+          `<button type="button" class="page-btn${activeCls}" data-page="${p}">${p}</button>`
+        );
+        prevP = p;
+      }
+
+      btns.push(
+        `<button type="button" class="page-btn" data-page="${state.page + 1}" ${state.page >= totalPages ? 'disabled' : ''} aria-label="Trang sau">Sau →</button>`
+      );
+
+      actionsEl.innerHTML = btns.join('');
+      actionsEl.querySelectorAll('button[data-page]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetPage = Number(btn.dataset.page);
+          if (Number.isFinite(targetPage) && targetPage >= 1 && targetPage <= totalPages && targetPage !== state.page) {
+            state.page = targetPage;
+            render();
+            const cardTop = document.querySelector('.table-card')?.getBoundingClientRect().top ?? 0;
+            if (cardTop < 0) {
+              window.scrollTo({ top: window.scrollY + cardTop - 16, behavior: 'smooth' });
+            }
+          }
+        });
+      });
+    }
+
     function render() {
       const q = state.query.trim().toUpperCase();
-      let filtered = q
-        ? state.rows.filter(r => r.symbol.toUpperCase().includes(q))
-        : [...state.rows];
+      const vFilter = state.valuationFilter;
+
+      const filtered = state.rows.filter(r => {
+        if (vFilter !== 'ALL' && r.valuation !== vFilter) return false;
+        if (q && !r.symbol.toUpperCase().includes(q)) return false;
+        return true;
+      });
 
       filtered.sort((a, b) => {
-        const va = a[state.sortKey];
-        const vb = b[state.sortKey];
-        if (va === null && vb === null) return 0;
+        const va = state.sortKey === 'valuation' ? a.valuationRank : a[state.sortKey];
+        const vb = state.sortKey === 'valuation' ? b.valuationRank : b[state.sortKey];
+        if (va === null && vb === null) return a.symbol.localeCompare(b.symbol);
         if (va === null) return 1;
         if (vb === null) return -1;
         if (typeof va === 'number' && typeof vb === 'number') {
-          return state.sortAsc ? va - vb : vb - va;
+          const diff = state.sortAsc ? va - vb : vb - va;
+          return diff !== 0 ? diff : a.symbol.localeCompare(b.symbol);
         }
         return state.sortAsc
           ? String(va).localeCompare(String(vb))
           : String(vb).localeCompare(String(va));
       });
 
-      document.getElementById('statsText').textContent =
-        `Hiển thị ${filtered.length.toLocaleString('vi-VN')} / ${state.rows.length.toLocaleString('vi-VN')} mã`;
+      const totalRows = state.rows.length;
+      const totalFiltered = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE));
+      if (state.page > totalPages) state.page = totalPages;
+      if (state.page < 1) state.page = 1;
 
-      document.querySelectorAll('thead th').forEach(th => {
-        th.classList.toggle('active-sort', th.dataset.key === state.sortKey);
-        const base = th.textContent.replace(/ [▲▼]$/, '');
-        th.textContent = th.dataset.key === state.sortKey
-          ? `${base} ${state.sortAsc ? '▲' : '▼'}`
-          : base;
+      const startIdx = (state.page - 1) * PAGE_SIZE;
+      const pageRows = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+      document.querySelectorAll('#fundamentalsTable thead th').forEach(th => {
+        const isCurrent = th.dataset.key === state.sortKey;
+        th.classList.toggle('active-sort', isCurrent);
+        const base = th.dataset.base || th.textContent.replace(/ [▲▼]$/, '');
+        th.textContent = isCurrent ? `${base} ${state.sortAsc ? '▲' : '▼'}` : base;
       });
 
+      const colSpan = Math.max(1, state.activeCols.length);
       const tbody = document.getElementById('tableBody');
-      if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Không tìm thấy mã cổ phiếu phù hợp.</td></tr>';
+
+      if (!totalFiltered) {
+        document.getElementById('statsText').textContent =
+          `Hiển thị 0 / ${totalRows.toLocaleString('vi-VN')} mã`;
+        tbody.innerHTML = `<tr><td colspan="${colSpan}" class="empty-state">Không tìm thấy mã cổ phiếu phù hợp.</td></tr>`;
+        renderPagination(0);
         return;
       }
 
-      tbody.innerHTML = filtered.map(r => {
-        const roeClass = r.roe === null ? '' : (r.roe >= 0 ? 'roe-pos' : 'roe-neg');
-        const periodHtml = r.ky_bao_cao
-          ? `<span class="period-badge">${r.ky_bao_cao}</span>`
-          : '—';
-        return `
-          <tr>
-            <td>${r.symbol}</td>
-            <td>${periodHtml}</td>
-            <td>${fmtInt(r.eps_ttm)}</td>
-            <td>${fmtInt(r.bvps)}</td>
-            <td>${fmtNum(r.pe, 2)}</td>
-            <td>${fmtNum(r.pb, 2)}</td>
-            <td class="${roeClass}">${r.roe === null ? '—' : fmtNum(r.roe, 2) + '%'}</td>
-          </tr>
-        `;
+      const rangeText = `${(startIdx + 1).toLocaleString('vi-VN')}–${(startIdx + pageRows.length).toLocaleString('vi-VN')}`;
+      const filterSuffix = totalFiltered < totalRows
+        ? ` (lọc từ ${totalRows.toLocaleString('vi-VN')} mã)`
+        : '';
+      document.getElementById('statsText').textContent =
+        `Hiển thị ${rangeText} / ${totalFiltered.toLocaleString('vi-VN')} mã${filterSuffix}`;
+
+      tbody.innerHTML = pageRows.map(r => {
+        const cells = state.activeCols.map(k => renderCell(r, k)).join('');
+        return `<tr>${cells}</tr>`;
       }).join('');
+
+      renderPagination(totalPages);
     }
 
-    document.querySelectorAll('thead th').forEach(th => {
+    initTheme();
+
+    document.querySelectorAll('#fundamentalsTable thead th').forEach(th => {
       th.addEventListener('click', () => {
         const key = th.dataset.key;
         if (state.sortKey === key) {
           state.sortAsc = !state.sortAsc;
         } else {
           state.sortKey = key;
-          state.sortAsc = key === 'symbol' || key === 'ky_bao_cao';
+          state.sortAsc = key === 'symbol' || key === 'ky_bao_cao' || key === 'valuation';
         }
+        state.page = 1;
         render();
       });
     });
 
     document.getElementById('searchInput').addEventListener('input', e => {
       state.query = e.target.value;
+      state.page = 1;
+      render();
+    });
+
+    document.getElementById('valFilterSelect').addEventListener('change', e => {
+      state.valuationFilter = e.target.value;
+      state.page = 1;
       render();
     });
 
     document.getElementById('themeToggle').addEventListener('click', () => {
-      const isLight = document.body.classList.toggle('light');
-      document.getElementById('themeToggle').textContent = isLight ? '🌙 Giao diện tối' : '☀️ Giao diện sáng';
+      const isLight = !document.body.classList.contains('light');
+      const nextTheme = isLight ? 'light' : 'dark';
+      applyTheme(nextTheme);
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+      } catch (_) {}
     });
 
     fetch('./fundamentals.csv')
@@ -440,12 +926,14 @@
       })
       .then(text => {
         state.rows = parseCSV(text);
+        syncActiveColumns(state.rows);
         render();
       })
-      .catch(err => {
+      .catch(() => {
         document.getElementById('statsText').textContent = 'Lỗi tải dữ liệu';
+        const colSpan = Math.max(1, state.activeCols.length);
         document.getElementById('tableBody').innerHTML =
-          `<tr><td colspan="7" class="empty-state">Không đọc được <code>./fundamentals.csv</code> (${err.message}). Hãy đảm bảo file nằm cùng thư mục và mở qua web server / GitHub Pages.</td></tr>`;
+          `<tr><td colspan="${colSpan}" class="empty-state">Không thể tải dữ liệu định giá cổ phiếu lúc này. Vui lòng kiểm tra kết nối hoặc tải lại trang.</td></tr>`;
       });
   </script>
 </body>
