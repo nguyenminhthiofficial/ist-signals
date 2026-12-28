@@ -19,14 +19,15 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
+  @layer base {
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: #0B0F17;
     color: #F1F5F9;
   }
 }
-
+</style>
+<style>
 .font-mono-num {
   font-family: 'JetBrains Mono', monospace;
   font-variant-numeric: tabular-nums;
@@ -125,6 +126,39 @@
     flex-shrink: 0;
   }
 }
+
+.site-header-shell {
+  display: contents;
+}
+
+.mobile-sticky-nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+@media (min-width: 768px) {
+  .site-header-shell {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  .mobile-sticky-nav {
+    position: static;
+  }
+}
+
+@supports (height: 100dvh) {
+  #chartIframeDialog {
+    height: 92dvh;
+  }
+  @media (min-width: 640px) {
+    #chartIframeDialog {
+      height: 88dvh;
+    }
+  }
+}
 </style>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -146,48 +180,54 @@
     </div>
   </div>
 
-  <div class="bg-[#0B0F17] border-b border-[#1E293B] md:sticky md:top-0 md:z-30 md:bg-[#0B0F17]/95 md:backdrop-blur">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
-      <div class="flex flex-row flex-wrap items-center justify-between gap-2.5">
-        <div class="flex items-center gap-3 flex-wrap">
-          <img src="./logo.png" alt="Logo Tín hiệu thị trường" class="w-9 h-9 rounded-full object-cover scale-110 border border-[#2A3548] shrink-0 select-none" />
-          <h1 class="text-base sm:text-lg font-extrabold text-white tracking-tight">
-            Tín hiệu thị trường
-          </h1>
+  <div class="site-header-shell md:bg-[#0B0F17]/95 md:backdrop-blur md:border-b md:border-[#1E293B]">
+    <div class="bg-[#0B0F17] md:bg-transparent">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-3.5 pb-3 md:pb-0">
+        <div class="flex flex-row flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-3 flex-wrap">
+            <img src="./logo.png" alt="Logo Tín hiệu thị trường" class="w-9 h-9 rounded-full object-cover scale-110 border border-[#2A3548] shrink-0 select-none" />
+            <h1 class="text-base sm:text-lg font-extrabold text-white tracking-tight">
+              Tín hiệu thị trường
+            </h1>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <div id="adminToolbarWrap" class="hidden items-center gap-2 flex-wrap"></div>
+            <span id="roleBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+              Mở trải nghiệm toàn bộ tính năng
+            </span>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2 flex-wrap">
-          <div id="adminToolbarWrap" class="hidden items-center gap-2 flex-wrap"></div>
-          <span id="roleBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-            Mở trải nghiệm toàn bộ tính năng
-          </span>
+        <div class="mt-2 flex items-center gap-2 text-xs text-slate-400">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0"></span>
+          <span>Tín hiệu trong phiên (Realtime): <strong class="text-slate-200 font-semibold">Mục 3, 5</strong> <span class="mx-1.5 text-slate-600">|</span> Dữ liệu quét sau 20h00: <strong class="text-slate-200 font-semibold">Mục 1, 2, 4, 6</strong></span>
         </div>
       </div>
+    </div>
 
-      <div class="mt-2 flex items-center gap-2 text-xs text-slate-400">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block shrink-0"></span>
-        <span>Tín hiệu trong phiên (Realtime): <strong class="text-slate-200 font-semibold">Mục 3, 5</strong> <span class="mx-1.5 text-slate-600">|</span> Dữ liệu quét sau 20h00: <strong class="text-slate-200 font-semibold">Mục 1, 2, 4, 6</strong></span>
-      </div>
-
-      <div class="mt-3 pt-2.5 border-t border-[#1E293B] sticky top-0 z-30 bg-[#0B0F17]/95 backdrop-blur md:static md:bg-transparent md:backdrop-blur-none">
-        <nav aria-label="Điều hướng 8 chuyên mục" class="flex items-center gap-1.5 overflow-x-auto pb-1">
-          <button type="button" data-tab="sec1" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">1. Tìm kiếm cơ hội</button>
-          <button type="button" data-tab="sec2" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">2. Cảnh báo rủi ro</button>
-          <button type="button" data-tab="sec3" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">3. Tín hiệu mua/bán</button>
-          <button type="button" data-tab="sec4" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">4. Lịch sử lệnh</button>
-          <button type="button" data-tab="sec5" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">5. Phái sinh VN30F1M</button>
-          <button type="button" data-tab="sec6" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">6. Chiến lược theo kịch bản</button>
-          <button type="button" data-tab="sec7" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">7. Cơ cấu tài khoản lỗ</button>
-          <button type="button" data-tab="sec8" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">8. Tư vấn chuyên sâu</button>
-        </nav>
+    <div id="stickyNavShell" class="mobile-sticky-nav bg-[#0B0F17]/95 backdrop-blur border-y border-[#1E293B] md:bg-transparent md:backdrop-blur-none md:border-y-0">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 md:pt-0 md:pb-3.5">
+        <div class="md:mt-3 md:pt-2.5 md:border-t md:border-[#1E293B]">
+          <nav aria-label="Điều hướng 8 chuyên mục" class="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button type="button" data-tab="sec1" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">1. Tìm kiếm cơ hội</button>
+            <button type="button" data-tab="sec2" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">2. Cảnh báo rủi ro</button>
+            <button type="button" data-tab="sec3" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">3. Tín hiệu mua/bán</button>
+            <button type="button" data-tab="sec4" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">4. Lịch sử lệnh</button>
+            <button type="button" data-tab="sec5" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">5. Phái sinh VN30F1M</button>
+            <button type="button" data-tab="sec6" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">6. Chiến lược theo kịch bản</button>
+            <button type="button" data-tab="sec7" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">7. Cơ cấu tài khoản lỗ</button>
+            <button type="button" data-tab="sec8" class="nav-tab min-h-[40px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer">8. Tư vấn chuyên sâu</button>
+          </nav>
+        </div>
       </div>
     </div>
   </div>
 
   <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
     <section id="filterBar" class="surface-card rounded-2xl border p-4">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-        <div class="lg:col-span-4">
+      <div id="filterGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+        <div id="searchFilterWrap" class="lg:col-span-4">
           <label for="searchInput" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tìm mã / sàn / ngày / ghi chú</label>
           <input id="searchInput" type="text" placeholder="VD: MBB, HOSE, 04/12..." class="w-full rounded-xl border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2 text-base md:text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
@@ -214,7 +254,7 @@
             <option value="Chưa có dữ liệu">Chưa có dữ liệu</option>
           </select>
         </div>
-        <div class="lg:col-span-2">
+        <div id="resetFilterWrap" class="lg:col-span-2">
           <button id="resetFiltersBtn" type="button" class="w-full px-3 py-2 rounded-xl bg-[#1E293B]/70 hover:bg-[#1E293B] text-slate-200 text-xs font-semibold border border-[#1E293B] transition cursor-pointer">
             Đặt lại bộ lọc
           </button>
@@ -266,8 +306,8 @@
   </div>
 
   <!-- Modal Đăng nhập / Đăng ký -->
-  <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-2xl bg-[#111827] border border-[#1E293B] p-6 space-y-4 shadow-2xl">
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md rounded-2xl bg-[#111827] border border-[#1E293B] p-5 sm:p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
       <div class="flex items-center justify-between">
         <h3 id="authModalTitle" class="text-lg font-bold text-white">Đăng nhập tài khoản</h3>
         <button id="closeAuthModalBtn" type="button" class="text-slate-400 hover:text-white text-sm px-2 py-1 cursor-pointer">✕</button>
@@ -279,7 +319,7 @@
       </div>
 
       <button id="googleAuthBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-sm font-bold flex items-center justify-center gap-2.5 transition cursor-pointer">
-        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+        <svg width="16" height="16" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
           <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
           <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
@@ -335,7 +375,7 @@
   </div>
 
   <div id="chartIframeModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="Biểu đồ kỹ thuật cổ phiếu">
-    <div class="relative w-full max-w-6xl h-[92vh] sm:h-[88vh] max-h-[860px] rounded-2xl bg-[#0B0F17] border border-[#1E293B] shadow-2xl overflow-hidden">
+    <div id="chartIframeDialog" class="relative w-full max-w-6xl h-[92vh] sm:h-[88vh] max-h-[860px] rounded-2xl bg-[#0B0F17] border border-[#1E293B] shadow-2xl overflow-hidden">
       <button id="closeChartIframeBtn" type="button" title="Đóng biểu đồ" aria-label="Đóng biểu đồ" class="absolute top-2.5 right-2.5 z-20 inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#111827]/95 hover:bg-slate-700 text-slate-300 hover:text-white border border-[#1E293B] text-sm font-bold transition-colors cursor-pointer">
         ✕
       </button>
@@ -2307,14 +2347,14 @@
                 </div>
                 <div>
                   <span class="block text-xs font-semibold text-slate-300 mb-1">Ngày &amp; khung giờ</span>
-                  <div class="grid grid-cols-2 gap-2">
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-2">
                     <div>
                       <label for="bDate" class="sr-only">Ngày hẹn</label>
-                      <input id="bDate" type="date" class="w-full rounded-xl border border-[#1E293B] bg-[#111827] px-2.5 py-2 text-base md:text-xs text-white [color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                      <input id="bDate" type="date" class="w-full rounded-xl border border-[#1E293B] bg-[#111827] px-3 md:px-2.5 py-2 text-base md:text-xs text-white [color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                     </div>
                     <div>
                       <label for="bSlot" class="sr-only">Khung giờ hẹn</label>
-                      <input id="bSlot" type="text" placeholder="20:00 – 21:00" class="w-full rounded-xl border border-[#1E293B] bg-[#111827] px-2.5 py-2 text-base md:text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                      <input id="bSlot" type="text" placeholder="20:00 – 21:00" class="w-full rounded-xl border border-[#1E293B] bg-[#111827] px-3 md:px-2.5 py-2 text-base md:text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                     </div>
                   </div>
                 </div>
@@ -2515,6 +2555,20 @@
       const showAdv = ["sec1", "sec2"].includes(state.activeTab);
       document.getElementById("liqFilterWrap").classList.toggle("hidden", !showAdv);
       document.getElementById("valFilterWrap").classList.toggle("hidden", !showAdv);
+      const filterGridEl = document.getElementById("filterGrid");
+      const searchWrapEl = document.getElementById("searchFilterWrap");
+      const resetWrapEl = document.getElementById("resetFilterWrap");
+      if (filterGridEl && searchWrapEl && resetWrapEl) {
+        filterGridEl.className = showAdv
+          ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end"
+          : "grid grid-cols-1 sm:grid-cols-12 gap-3 items-end";
+        searchWrapEl.className = showAdv
+          ? "lg:col-span-4"
+          : "sm:col-span-9 lg:col-span-10";
+        resetWrapEl.className = showAdv
+          ? "lg:col-span-2"
+          : "sm:col-span-3 lg:col-span-2";
+      }
       renderWorkspace();
     }
 

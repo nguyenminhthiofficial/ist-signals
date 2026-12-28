@@ -19,6 +19,8 @@
         color: #F1F5F9;
       }
     }
+  </style>
+  <style>
     .font-mono-num {
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
       font-variant-numeric: tabular-nums;
@@ -30,12 +32,41 @@
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
+    @supports (min-height: 100dvh) {
+      body.chart-body {
+        min-height: 100dvh;
+      }
+    }
+    #chartContainer {
+      position: relative;
+    }
+    #chartContainer[data-layout="standalone-0"] { min-height: 380px; }
+    #chartContainer[data-layout="standalone-1"] { min-height: 450px; }
+    #chartContainer[data-layout="standalone-2"] { min-height: 540px; }
+    #chartContainer[data-layout="embed-0"] { min-height: 350px; }
+    #chartContainer[data-layout="embed-1"] { min-height: 420px; }
+    #chartContainer[data-layout="embed-2"] { min-height: 490px; }
+    @media (min-width: 640px) {
+      #chartContainer[data-layout="standalone-0"] { min-height: 500px; }
+      #chartContainer[data-layout="standalone-1"] { min-height: 540px; }
+      #chartContainer[data-layout="standalone-2"] { min-height: 620px; }
+      #chartContainer[data-layout="embed-0"] { min-height: 460px; }
+      #chartContainer[data-layout="embed-1"] { min-height: 500px; }
+      #chartContainer[data-layout="embed-2"] { min-height: 560px; }
+    }
+    .chart-canvas-host {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+    }
   </style>
 </head>
-<body class="min-h-screen bg-[#0B0F17] text-slate-100 flex flex-col">
+<body class="chart-body min-h-screen bg-[#0B0F17] text-slate-100 flex flex-col">
   <!-- Header -->
   <header id="chartHeader" class="border-b border-[#1E293B] bg-[#0B0F17]/95 backdrop-blur">
-    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+    <div id="chartHeaderInner" class="max-w-7xl mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5">
       <div class="flex items-center gap-2.5 min-w-0 flex-wrap">
         <a id="backToHomeBtn" href="./index.html" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111827] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-semibold text-slate-200 transition-colors shrink-0">
           ← Về bảng tín hiệu
@@ -51,7 +82,7 @@
       <div class="flex items-center gap-2 shrink-0">
         <span id="updatedAtText" class="hidden sm:inline text-[11px] text-slate-400 font-mono-num"></span>
         <a id="openNewTabBtn" href="#" target="_blank" rel="noopener noreferrer" title="Mở biểu đồ ở tab mới" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="14" height="14" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
             <polyline points="15 3 21 3 21 9"></polyline>
             <line x1="10" y1="14" x2="21" y2="3"></line>
@@ -63,9 +94,9 @@
   </header>
 
   <!-- Main Workspace -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3.5 flex flex-col gap-3">
+  <main id="chartMain" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3.5 flex flex-col gap-3">
     <!-- Controls Toolbar -->
-    <div class="rounded-xl bg-[#111827] border border-[#1E293B] px-3 py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+    <div id="chartToolbar" class="rounded-xl bg-[#111827] border border-[#1E293B] px-3 py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
       <!-- Indicator Toggles -->
       <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
         <button type="button" data-ind="ma20" class="ind-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer">MA20</button>
@@ -88,14 +119,14 @@
     </div>
 
     <!-- Chart Card -->
-    <section class="flex-1 rounded-2xl bg-[#111827] border border-[#1E293B] overflow-hidden flex flex-col min-h-[460px] sm:min-h-[560px]">
+    <section id="chartCard" class="flex-1 rounded-2xl bg-[#111827] border border-[#1E293B] overflow-hidden flex flex-col">
       <!-- Dynamic Legend -->
       <div id="legendBar" class="px-3.5 py-2 border-b border-[#1E293B] bg-[#0B0F17]/60 text-[11px] sm:text-xs font-mono-num flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300">
         <span class="text-slate-400">Đang tải dữ liệu biểu đồ...</span>
       </div>
 
       <!-- Empty / Error State -->
-      <div id="emptyState" class="hidden flex-1 flex flex-col items-center justify-center p-8 text-center space-y-2.5">
+      <div id="emptyState" class="hidden flex-1 min-h-[360px] sm:min-h-[440px] flex flex-col items-center justify-center p-8 text-center space-y-2.5">
         <div class="w-11 h-11 rounded-full bg-slate-800/80 border border-[#1E293B] flex items-center justify-center text-slate-400 text-lg font-bold">i</div>
         <h2 id="emptyTitle" class="text-sm sm:text-base font-bold text-slate-100">Chưa có dữ liệu biểu đồ</h2>
         <p id="emptyDesc" class="text-xs text-slate-400 max-w-md leading-relaxed">
@@ -104,13 +135,15 @@
       </div>
 
       <!-- Lightweight Charts Container -->
-      <div id="chartContainer" class="flex-1 w-full min-h-[420px] sm:min-h-[520px]"></div>
+      <div id="chartContainer" data-layout="standalone-1" class="relative flex-1 w-full">
+        <div id="chartCanvasHost" class="chart-canvas-host absolute inset-0"></div>
+      </div>
     </section>
   </main>
 
   <!-- Disclaimer Footer -->
   <footer class="border-t border-[#1E293B] bg-[#080B11] mt-auto">
-    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+    <div id="chartFooterInner" class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
       <p><strong class="text-slate-300 font-semibold">Miễn trừ trách nhiệm:</strong> Đầu tư chứng khoán có rủi ro, thông tin mang tính tham khảo, không phải lời khuyên mua/bán.</p>
       <span class="text-slate-500 font-medium shrink-0">IST Signals</span>
     </div>
@@ -638,19 +671,7 @@
         }
 
         // Balance pane heights cleanly
-        try {
-          const panes = chart.panes();
-          if (panes.length === 1) {
-            panes[0].setStretchFactor(1);
-          } else if (panes.length === 2) {
-            panes[0].setStretchFactor(0.74);
-            panes[1].setStretchFactor(0.26);
-          } else if (panes.length >= 3) {
-            panes[0].setStretchFactor(0.58);
-            panes[1].setStretchFactor(0.21);
-            panes[2].setStretchFactor(0.21);
-          }
-        } catch (_) {}
+        balancePaneHeights();
 
         if (savedRange) {
           chart.timeScale().setVisibleLogicalRange(savedRange);
@@ -660,17 +681,57 @@
         }
       }
 
+      function syncChartLayoutHeight() {
+        const container = document.getElementById("chartContainer");
+        if (!container) return;
+        const subCount = (state.ind.rsi ? 1 : 0) + (state.ind.macd ? 1 : 0);
+        const mode = state.embed ? "embed" : "standalone";
+        container.dataset.layout = `${mode}-${subCount}`;
+      }
+
+      function balancePaneHeights() {
+        if (!state.chart) return;
+        try {
+          const panes = state.chart.panes();
+          const isMobileViewport = window.innerWidth < 640;
+          if (panes.length === 1) {
+            panes[0].setStretchFactor(1);
+          } else if (panes.length === 2) {
+            panes[0].setStretchFactor(isMobileViewport ? 0.72 : 0.74);
+            panes[1].setStretchFactor(isMobileViewport ? 0.28 : 0.26);
+          } else if (panes.length >= 3) {
+            panes[0].setStretchFactor(isMobileViewport ? 0.54 : 0.58);
+            panes[1].setStretchFactor(isMobileViewport ? 0.23 : 0.21);
+            panes[2].setStretchFactor(isMobileViewport ? 0.23 : 0.21);
+          }
+        } catch (_) {}
+      }
+
       function initChart() {
         const container = document.getElementById("chartContainer");
-        container.innerHTML = "";
+        syncChartLayoutHeight();
+        let canvasHost = document.getElementById("chartCanvasHost");
+        if (!canvasHost) {
+          container.innerHTML = "";
+          canvasHost = document.createElement("div");
+          canvasHost.id = "chartCanvasHost";
+          canvasHost.className = "chart-canvas-host absolute inset-0";
+          container.appendChild(canvasHost);
+        } else {
+          canvasHost.innerHTML = "";
+        }
+
+        const rect = container.getBoundingClientRect();
+        const initWidth = Math.floor(rect.width) || container.clientWidth || 640;
+        const initHeight = Math.floor(rect.height) || container.clientHeight || 500;
 
         const priceFormat = state.priceUnit === "vnd"
           ? { type: "price", precision: 0, minMove: 10 }
           : { type: "price", precision: 2, minMove: 0.01 };
 
-        const chart = LightweightCharts.createChart(container, {
-          width: container.clientWidth || 640,
-          height: container.clientHeight || 500,
+        const chart = LightweightCharts.createChart(canvasHost, {
+          width: initWidth,
+          height: initHeight,
           layout: {
             background: { type: LightweightCharts.ColorType.Solid, color: "#111827" },
             textColor: "#94A3B8",
@@ -814,6 +875,7 @@
             const { width, height } = entry.contentRect;
             if (width > 0 && height > 0 && state.chart) {
               state.chart.applyOptions({ width: Math.floor(width), height: Math.floor(height) });
+              balancePaneHeights();
             }
           }
         });
@@ -894,6 +956,26 @@
         if (state.embed) {
           document.getElementById("chartHeader").classList.add("pr-12");
           document.getElementById("backToHomeBtn").classList.add("hidden");
+          const headerInner = document.getElementById("chartHeaderInner");
+          const mainEl = document.getElementById("chartMain");
+          const toolbarEl = document.getElementById("chartToolbar");
+          const footerInner = document.getElementById("chartFooterInner");
+          if (headerInner) {
+            headerInner.classList.remove("py-3");
+            headerInner.classList.add("py-2", "sm:py-3");
+          }
+          if (mainEl) {
+            mainEl.classList.remove("py-3.5", "gap-3");
+            mainEl.classList.add("py-2", "sm:py-3.5", "gap-2", "sm:gap-3");
+          }
+          if (toolbarEl) {
+            toolbarEl.classList.remove("py-2.5");
+            toolbarEl.classList.add("py-2", "sm:py-2.5");
+          }
+          if (footerInner) {
+            footerInner.classList.remove("py-2.5");
+            footerInner.classList.add("py-1.5", "sm:py-2.5");
+          }
           const newTabBtn = document.getElementById("openNewTabBtn");
           const cleanParams = new URLSearchParams();
           if (state.symbol) cleanParams.set("symbol", state.symbol);
@@ -902,6 +984,8 @@
           newTabBtn.classList.remove("hidden");
         }
 
+        syncChartLayoutHeight();
+
         // Wire indicator & range buttons
         document.querySelectorAll(".ind-btn").forEach((btn) => {
           btn.addEventListener("click", () => {
@@ -909,6 +993,7 @@
             state.ind[key] = !state.ind[key];
             updateToggleButtonsUI();
             if (key === "rsi" || key === "macd") {
+              syncChartLayoutHeight();
               rebuildSubPanes();
             } else {
               syncOverlayVisibility();
